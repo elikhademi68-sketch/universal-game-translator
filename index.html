@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Universal Game Translator</title>
+    <meta
+      name="description"
+      content="Universal Game Translator — game selection, live translated subtitles and AI game intelligence."
+    />
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <a class="skip-link" href="#main">Skip to content</a>
+    <div class="app">
+      <nav class="primary-nav" aria-label="Primary">
+        <p class="primary-nav__brand">Universal Game Translator</p>
+        <ul>
+          <li><a href="#/home" data-route="home">Home</a></li>
+          <li><a href="#/studio" data-route="studio">Live Studio</a></li>
+          <li><a href="#/settings" data-route="settings">Settings</a></li>
+        </ul>
+      </nav>
+      <main id="main" tabindex="-1">
+        <section id="view-home" aria-label="Home" hidden></section>
+        <section id="view-studio" aria-label="Live Studio" hidden></section>
+        <section id="view-settings" aria-label="Settings" hidden></section>
+      </main>
+    </div>
+    <div id="dialog-root"></div>
+    <script type="module" src="src/main.js"></script>
+  </body>
+</html>

@@ -1,0 +1,784 @@
+/*
+ * Structural layout only. No theme, no animation, no decorative treatment.
+ * A designer can replace this file without touching the UI structure.
+ */
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+  font-size: 16px;
+  line-height: 1.5;
+  color: #111;
+  background: #fff;
+}
+
+h1 {
+  font-size: 1.5rem;
+  margin: 0 0 4px;
+}
+
+h2 {
+  font-size: 1.15rem;
+  margin: 0 0 8px;
+}
+
+h3 {
+  font-size: 1rem;
+  margin: 12px 0 6px;
+}
+
+h4 {
+  font-size: 0.95rem;
+  margin: 12px 0 4px;
+}
+
+p {
+  margin: 0 0 8px;
+}
+
+ul {
+  margin: 0 0 8px;
+  padding-left: 20px;
+}
+
+.skip-link {
+  position: absolute;
+  left: -9999px;
+}
+
+.skip-link:focus {
+  position: static;
+  display: block;
+  padding: 8px;
+}
+
+/* Shell ------------------------------------------------------------ */
+
+.app {
+  display: grid;
+  grid-template-columns: 220px minmax(0, 1fr);
+  min-height: 100vh;
+}
+
+.primary-nav {
+  border-right: 1px solid #d0d0d0;
+  padding: 12px;
+  min-width: 0;
+}
+
+.primary-nav__brand {
+  font-weight: 600;
+  margin: 0 0 12px;
+  overflow-wrap: anywhere;
+}
+
+.primary-nav ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.primary-nav a {
+  display: block;
+  padding: 8px;
+  color: inherit;
+  text-decoration: none;
+  border: 1px solid transparent;
+}
+
+.primary-nav a[aria-current="page"] {
+  border-color: #b0b0b0;
+  font-weight: 600;
+}
+
+main {
+  padding: 20px;
+  min-width: 0;
+  max-width: 1180px;
+  width: 100%;
+}
+
+.view {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+
+.view-header {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+/* Blocks ----------------------------------------------------------- */
+
+.block {
+  border: 1px solid #d0d0d0;
+  padding: 12px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.section-note,
+.hint,
+.muted {
+  color: #4a4a4a;
+  font-size: 0.85rem;
+}
+
+.hint {
+  margin: 4px 0 0;
+}
+
+.error {
+  color: #8a1c1c;
+  font-size: 0.85rem;
+  margin: 4px 0 0;
+}
+
+.fieldset {
+  border: 1px solid #e0e0e0;
+  margin: 0 0 12px;
+  padding: 10px;
+  min-width: 0;
+}
+
+.fieldset legend,
+.fieldset h4 {
+  font-weight: 600;
+  font-size: 0.9rem;
+  margin: 0 0 8px;
+  padding: 0 4px;
+}
+
+/* Forms ------------------------------------------------------------ */
+
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0 0 10px;
+  max-width: 560px;
+  min-width: 0;
+}
+
+.field > label,
+.field > label > span,
+.field-label,
+.image-uploader > label {
+  font-size: 0.9rem;
+  font-weight: 500;
+}
+
+.field-label {
+  margin: 0;
+}
+
+.image-uploader {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0 0 10px;
+  max-width: 560px;
+}
+
+.image-preview {
+  margin: 0;
+}
+
+.image-preview__img {
+  max-width: 100%;
+  max-height: 240px;
+  border: 1px solid #b0b0b0;
+}
+
+.field input[type="text"],
+.field input[type="number"],
+.field select,
+.field textarea {
+  width: 100%;
+  max-width: 100%;
+  padding: 6px;
+  border: 1px solid #b0b0b0;
+  border-radius: 3px;
+  font: inherit;
+  color: inherit;
+  background: #fff;
+}
+
+.field textarea {
+  resize: vertical;
+}
+
+.checkbox-label,
+.radio-label {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  font-size: 0.9rem;
+}
+
+.checkbox-label input,
+.radio-label input {
+  margin-top: 3px;
+}
+
+.radio-group {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.range-control {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.range-control input[type="range"] {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.range-output {
+  min-width: 3.5em;
+  font-variant-numeric: tabular-nums;
+  font-size: 0.85rem;
+}
+
+.button-row,
+.form-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  margin: 8px 0 0;
+}
+
+.form-actions {
+  position: sticky;
+  bottom: 0;
+  background: #fff;
+  border-top: 1px solid #d0d0d0;
+  padding: 10px 0;
+  z-index: 5;
+}
+
+/* Notices, badges, statuses --------------------------------------- */
+
+.notice {
+  border: 1px solid #b0b0b0;
+  padding: 8px;
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+
+.notice--error {
+  border-style: dashed;
+}
+
+.badge {
+  display: inline-block;
+  border: 1px solid #999;
+  border-radius: 3px;
+  padding: 0 6px;
+  font-size: 0.72rem;
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+  margin-left: 4px;
+  white-space: nowrap;
+}
+
+.badge--unsupported,
+.badge--prediction {
+  border-style: dashed;
+}
+
+.status-indicator {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  align-items: center;
+}
+
+.demo-note {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  border: 1px dashed #b0b0b0;
+  padding: 8px;
+  margin: 8px 0;
+  font-size: 0.85rem;
+}
+
+.status-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.status-table thead th,
+.status-table td,
+.status-table tbody th {
+  text-align: left;
+  border-bottom: 1px solid #e0e0e0;
+  padding: 6px;
+  vertical-align: top;
+  font-size: 0.85rem;
+  font-weight: 400;
+  overflow-wrap: anywhere;
+}
+
+.status-table tbody th {
+  white-space: normal;
+  font-weight: 500;
+}
+
+.status-table thead th {
+  font-weight: 600;
+}
+
+.empty-state {
+  border: 1px dashed #c0c0c0;
+  padding: 12px;
+  margin: 8px 0;
+  font-size: 0.9rem;
+}
+
+/* Game selector --------------------------------------------------- */
+
+.game-selector {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.game-list {
+  list-style: none;
+  margin: 0 0 8px;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.game-list__item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  border-bottom: 1px solid #e0e0e0;
+  padding-bottom: 8px;
+  min-width: 0;
+}
+
+.game-list__meta {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  min-width: 0;
+  flex: 1 1 200px;
+  overflow-wrap: anywhere;
+}
+
+.game-cover {
+  width: 40px;
+  height: 56px;
+  border: 1px solid #b0b0b0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.75rem;
+  flex: 0 0 auto;
+}
+
+.active-game {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: center;
+  border: 1px solid #e0e0e0;
+  padding: 10px;
+  margin: 0 0 12px;
+}
+
+.active-game__meta {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  flex: 1 1 220px;
+  overflow-wrap: anywhere;
+}
+
+/* Disclosures and panels ------------------------------------------ */
+
+.disclosure {
+  border: 1px solid #d0d0d0;
+  padding: 8px;
+  margin: 0 0 8px;
+  min-width: 0;
+}
+
+.disclosure > summary {
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  list-style-position: inside;
+}
+
+.disclosure__title {
+  font-weight: 600;
+}
+
+.disclosure__summary {
+  font-size: 0.85rem;
+  color: #4a4a4a;
+}
+
+.ai-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.ai-response {
+  border: 1px solid #d0d0d0;
+  padding: 10px;
+  margin: 8px 0;
+}
+
+.ai-response__header {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  margin-bottom: 6px;
+}
+
+.ai-response__header h4 {
+  margin: 0;
+}
+
+.ai-response__footer {
+  margin-top: 6px;
+}
+
+.kv,
+.definition-list {
+  margin: 0 0 8px;
+}
+
+.definition-list {
+  display: grid;
+  grid-template-columns: minmax(140px, 220px) minmax(0, 1fr);
+  gap: 4px 12px;
+  font-size: 0.9rem;
+}
+
+.definition-list dt {
+  font-weight: 600;
+}
+
+.definition-list dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.session-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.session-summary {
+  border: 1px solid #e0e0e0;
+  padding: 10px;
+  min-width: 0;
+}
+
+.session-summary__header {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+/* Studio ---------------------------------------------------------- */
+
+.studio-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 360px);
+  gap: 16px;
+  align-items: start;
+}
+
+.studio-main,
+.studio-aside {
+  min-width: 0;
+}
+
+.studio-aside {
+  border: 1px solid #d0d0d0;
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.tool-nav {
+  list-style: none;
+  margin: 0 0 8px;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.tool-nav button {
+  white-space: normal;
+  text-align: left;
+}
+
+.tool-nav button[aria-pressed="true"] {
+  font-weight: 600;
+  border-width: 2px;
+}
+
+.tool-panel {
+  border: 1px solid #b0b0b0;
+  padding: 10px;
+  min-width: 0;
+}
+
+.tool-panel__header {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: space-between;
+  align-items: flex-start;
+  margin-bottom: 8px;
+}
+
+.live-panel {
+  border: 1px solid #d0d0d0;
+  padding: 12px;
+  min-width: 0;
+}
+
+.subtitle-preview {
+  border: 1px dashed #b0b0b0;
+  padding: 8px;
+  margin: 8px 0;
+}
+
+.live-current {
+  border: 1px solid #e0e0e0;
+  padding: 10px;
+  margin: 8px 0;
+}
+
+.live-current__header {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+  margin-bottom: 6px;
+}
+
+.dialogue-list,
+.choice-list,
+.message-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.dialogue-segment,
+.message {
+  border: 1px solid #e0e0e0;
+  padding: 10px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.dialogue-segment__header {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+  margin-bottom: 4px;
+}
+
+.dialogue-segment__translation {
+  font-weight: 500;
+}
+
+.message {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.message--user {
+  border-style: dashed;
+}
+
+.correction {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 8px;
+}
+
+.correction textarea {
+  width: 100%;
+  padding: 6px;
+  font: inherit;
+}
+
+/* Dialogs --------------------------------------------------------- */
+
+.dialog-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.45);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  z-index: 50;
+}
+
+.dialog {
+  background: #fff;
+  border: 1px solid #999;
+  padding: 16px;
+  width: 100%;
+  max-width: 440px;
+}
+
+/* Settings -------------------------------------------------------- */
+
+.settings-groups {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+/* Responsive ------------------------------------------------------ */
+
+@media (max-width: 900px) {
+  .studio-body {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 760px) {
+  .status-table,
+  .status-table tbody,
+  .status-table tr,
+  .status-table th,
+  .status-table td {
+    display: block;
+    width: auto;
+  }
+
+  .status-table thead {
+    display: none;
+  }
+
+  .status-table tr {
+    border-bottom: 1px solid #e0e0e0;
+    padding: 8px 0;
+  }
+
+  .status-table tbody th,
+  .status-table td {
+    border-bottom: 0;
+    padding: 2px 4px;
+  }
+}
+
+@media (max-width: 760px) {
+  .app {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .primary-nav {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    border-right: 0;
+    border-top: 1px solid #d0d0d0;
+    background: #fff;
+    padding: 6px;
+    z-index: 20;
+  }
+
+  .primary-nav__brand {
+    display: none;
+  }
+
+  .primary-nav ul {
+    flex-direction: row;
+    justify-content: space-between;
+    gap: 4px;
+  }
+
+  .primary-nav a {
+    flex: 1 1 0;
+    text-align: center;
+    padding: 10px 4px;
+  }
+
+  main {
+    padding: 12px 12px 88px;
+  }
+
+  .definition-list {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 2px;
+  }
+
+  .definition-list dt {
+    margin-top: 6px;
+  }
+
+  .studio-aside.is-open {
+    position: fixed;
+    inset: 0;
+    z-index: 30;
+    background: #fff;
+    overflow-y: auto;
+    border: 0;
+    padding: 12px;
+  }
+}

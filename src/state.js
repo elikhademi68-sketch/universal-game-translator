@@ -1,0 +1,1021 @@
+/**
+ * Application state and actions.
+ *
+ * Everything here runs locally in the browser. There is no translation backend and
+ * no game integration, so the demo engine produces clearly labelled fixture
+ * content and every unavailable capability reports itself as unsupported.
+ */
+import {
+  DEFAULT_SETTINGS,
+  DEFAULT_CONFIG,
+  SEED_DICTIONARY,
+  SUPPORTED_GAMES,
+  DEMO_SCRIPT,
+  DEMO_FIXTURE_TARGETS,
+  languageLabel,
+  modeLabel
+} from './data/catalog.js';
+import { askAI, brainSearch, companionReply, aiServiceResult } from './services/aiService.js';
+
+const STORAGE_KEYS = {
+  settings: 'ugt.settings.v1',
+  config: 'ugt.config.v1',
+  sessions: 'ugt.sessions.v1',
+  games: 'ugt.games.v1',
+  dictionary: 'ugt.dictionary.v1',
+  gameState: 'ugt.game-state.v1'
+};
+
+function readJSON(key, fallback) {
+  try {
+    const raw = window.localStorage.getItem(key);
+    if (!raw) return fallback;
+    const parsed = JSON.parse(raw);
+    return parsed === null || parsed === undefined ? fallback : parsed;
+  } catch (error) {
+    return fallback;
+  }
+}
+
+function writeJSON(key, value) {
+  try {
+    window.localStorage.setItem(key, JSON.stringify(value));
+    return true;
+  } catch (error) {
+    return false;
+  }
+}
+
+export function clone(value) {
+  if (typeof structuredClone === 'function') return structuredClone(value);
+  return JSON.parse(JSON.stringify(value));
+}
+
+/** Deep-merge stored values over defaults so new fields always exist. */
+function withDefaults(defaults, stored) {
+  if (Array.isArray(defaults)) return Array.isArray(stored) ? stored : clone(defaults);
+  if (typeof defaults !== 'object' || defaults === null) {
+    return stored === undefined ? defaults : stored;
+  }
+  const result = {};
+  for (const [key, value] of Object.entries(defaults)) {
+    result[key] = withDefaults(value, stored ? stored[key] : undefined);
+  }
+  return result;
+}
+
+export function setPath(target, path, value) {
+  const parts = path.split('.');
+  let node = target;
+  for (let index = 0; index < parts.length - 1; index += 1) {
+    if (typeof node[parts[index]] !== 'object' || node[parts[index]] === null) {
+      node[parts[index]] = {};
+    }
+    node = node[parts[index]];
+  }
+  node[parts[parts.length - 1]] = value;
+}
+
+export function getPath(target, path) {
+  return path
+    .split('.')
+    .reduce((node, part) => (node === undefined || node === null ? undefined : node[part]), target);
+}
+
+function retentionDays(value) {
+  if (value === '7-days') return 7;
+  if (value === '30-days') return 30;
+  if (value === '90-days') return 90;
+  return null;
+}
+
+const OVERLAY_POSITIONS = ['top-left', 'top-right', 'bottom-left', 'bottom-right'];
+
+/** Stored values are mapped back onto the option lists the settings page offers. */
+function normalizeSettings(settings) {
+  if (!OVERLAY_POSITIONS.includes(settings.overlay.position)) {
+    settings.overlay.position = 'bottom-right';
+  }
+  return settings;
+}
+
+const storedSettings = normalizeSettings(
+  withDefaults(DEFAULT_SETTINGS, readJSON(STORAGE_KEYS.settings, null))
+);
+const storedConfig = withDefaults(DEFAULT_CONFIG, readJSON(STORAGE_KEYS.config, null));
+const storedGameState = readJSON(STORAGE_KEYS.gameState, null) || {};
+const storedGames = readJSON(STORAGE_KEYS.games, []);
+const storedSessions = readJSON(STORAGE_KEYS.sessions, []);
+const storedDictionary = readJSON(STORAGE_KEYS.dictionary, null);
+
+function freshSessions() {
+  const sessions = Array.isArray(storedSessions) ? storedSessions : [];
+  if (!storedSettings.privacy.keepHistory) return [];
+  const days = retentionDays(storedSettings.privacy.memoryRetention);
+  if (days === null) return sessions;
+  const cutoff = Date.now() - days * 24 * 60 * 60 * 1000;
+  return sessions.filter((session) => new Date(session.startedAt).getTime() >= cutoff);
+}
+
+const state = {
+  route: 'home',
+
+  activeGame: storedGameState.activeGame || null,
+  customGames: Array.isArray(storedGames) ? storedGames : [],
+  recentGames: Array.isArray(storedGameState.recentGames) ? storedGameState.recentGames : [],
+  gameQuery: '',
+  manualDraft: { title: '', platform: 'pc', version: '', error: null },
+
+  config: storedConfig,
+  engine: { phase: 'idle', startedAt: null, segments: [], error: null },
+  correction: null,
+
+  sessions: freshSessions(),
+  resumeContext: null,
+
+  dictionary: Array.isArray(storedDictionary) ? storedDictionary : clone(SEED_DICTIONARY),
+  dictionaryDraft: { term: '', note: '', error: null },
+
+  settings: storedSettings,
+  settingsDraft: null,
+  settingsErrors: {},
+
+  studioTool: null,
+
+  spoilerLevel: 'mild',
+
+  scan: { image: null, question: '', result: null, error: null, questionError: null },
+  exploration: { image: null, result: null, error: null },
+  brain: { query: '', result: null, error: null },
+  quest: { question: '', answer: null, error: null },
+  enemy: { question: '', answer: null, error: null },
+  companion: {
+    personality: 'coach',
+    style: 'short',
+    voiceId: 'voice-young-f',
+    messages: [],
+    draft: '',
+    error: null
+  },
+  coop: {
+    mode: 'online-coop',
+    members: [
+      { id: 'm1', name: 'Player one (you)', role: 'DPS', language: 'en' },
+      { id: 'm2', name: 'Guest two', role: 'Support', language: 'fa' },
+      { id: 'm3', name: 'Guest three', role: 'Scout', language: 'en' }
+    ],
+    draft: { name: '', role: 'DPS', language: 'en', error: null },
+    objective: 'Hold the eastern gate while the convoy wagons are searched.',
+    chat: { text: '', result: null, error: null }
+  },
+
+  notice: null
+};
+
+const listeners = new Set();
+
+export function getState() {
+  return state;
+}
+
+export function subscribe(listener) {
+  listeners.add(listener);
+  return () => listeners.delete(listener);
+}
+
+export function emit() {
+  for (const listener of listeners) listener(state);
+}
+
+/* ------------------------------------------------------------------ */
+/* Demo engine                                                         */
+/* ------------------------------------------------------------------ */
+
+let ticker = null;
+let scriptCursor = 0;
+let segmentCounter = 0;
+
+function pushDemoSegment() {
+  const entry = DEMO_SCRIPT[scriptCursor % DEMO_SCRIPT.length];
+  scriptCursor += 1;
+  segmentCounter += 1;
+
+  const { config } = state;
+  const target = config.targetLanguage;
+  const translation = entry.translations[target] || null;
+  const sourceLanguage = config.sourceLanguage === 'auto' ? 'en' : config.sourceLanguage;
+
+  const segment = {
+    id: `seg-${segmentCounter}`,
+    speaker: entry.speaker,
+    original: entry.text,
+    sourceLanguage,
+    detectedSource: config.sourceLanguage === 'auto' ? 'en' : null,
+    targetLanguage: target,
+    translation,
+    translationStatus: translation ? 'demo' : 'unavailable',
+    audioStatus: config.dubbingEnabled
+      ? 'Not generated — demo mode'
+      : 'Off — dubbing disabled',
+    at: new Date().toISOString(),
+    corrected: false
+  };
+
+  state.engine.segments = [segment, ...state.engine.segments].slice(0, 12);
+  emit();
+}
+
+function startTicker() {
+  if (ticker) window.clearInterval(ticker);
+  ticker = window.setInterval(pushDemoSegment, 4000);
+}
+
+function stopTicker() {
+  if (ticker) window.clearInterval(ticker);
+  ticker = null;
+}
+
+function validateStart() {
+  if (!state.activeGame) return 'Select a game before starting translation.';
+  if (
+    state.config.sourceLanguage !== 'auto' &&
+    state.config.sourceLanguage === state.config.targetLanguage
+  ) {
+    return 'Source and target languages must be different.';
+  }
+  if (state.config.mode === 'text' && !state.config.subtitlesEnabled && !state.config.dubbingEnabled) {
+    return null;
+  }
+  if (!state.config.subtitlesEnabled && !state.config.dubbingEnabled && state.config.mode !== 'text') {
+    return 'Enable at least one output: subtitles, AI dubbing or text mode.';
+  }
+  return null;
+}
+
+function deriveMode(subtitlesEnabled, dubbingEnabled) {
+  if (subtitlesEnabled && dubbingEnabled) return 'subtitles_dubbing';
+  if (subtitlesEnabled) return 'subtitles';
+  if (dubbingEnabled) return 'dubbing';
+  return 'text';
+}
+
+function rememberGame(game) {
+  const rest = state.recentGames.filter((entry) => entry.id !== game.id);
+  state.recentGames = [game, ...rest].slice(0, 4);
+}
+
+/** The active game and the recently played list survive a reload. */
+function persistGameState() {
+  writeJSON(STORAGE_KEYS.gameState, {
+    activeGame: state.activeGame,
+    recentGames: state.recentGames
+  });
+}
+
+function findGame(id) {
+  return [...SUPPORTED_GAMES, ...state.customGames].find((game) => game.id === id) || null;
+}
+
+function buildSessionSummary({ gameTitle, targetLanguage, mode, segmentCount }) {
+  return [
+    `${segmentCount} dialogue segment${segmentCount === 1 ? '' : 's'} shown from the local demo script.`,
+    `Mode: ${modeLabel(mode)}. Target language: ${languageLabel(targetLanguage)}.`,
+    `Game context: ${gameTitle}. Reference profile only — no game data was read.`
+  ];
+}
+
+function endSession() {
+  stopTicker();
+  const startedAt = state.engine.startedAt;
+  const segments = state.engine.segments;
+
+  if (startedAt && state.activeGame) {
+    const session = {
+      id: `session-${startedAt}`,
+      gameId: state.activeGame.id,
+      gameTitle: state.activeGame.title,
+      platform: state.activeGame.platform,
+      startedAt: new Date(startedAt).toISOString(),
+      endedAt: new Date().toISOString(),
+      durationSeconds: Math.max(1, Math.round((Date.now() - startedAt) / 1000)),
+      segmentCount: segments.length,
+      mode: state.config.mode,
+      sourceLanguage: state.config.sourceLanguage,
+      targetLanguage: state.config.targetLanguage,
+      source: 'local',
+      // The last dialogue segments are kept so resuming a session shows what was
+      // on screen, not an empty panel.
+      segments: segments.slice(0, 12).map((segment) => ({ ...segment })),
+      summary: buildSessionSummary({
+        gameTitle: state.activeGame.title,
+        targetLanguage: state.config.targetLanguage,
+        mode: state.config.mode,
+        segmentCount: segments.length
+      })
+    };
+    state.sessions = [session, ...state.sessions].slice(0, 20);
+    if (state.settings.privacy.keepHistory) {
+      writeJSON(STORAGE_KEYS.sessions, state.sessions);
+    }
+    state.resumeContext = session;
+  }
+
+  state.engine = {
+    phase: 'stopped',
+    startedAt: null,
+    segments: state.engine.segments,
+    error: null
+  };
+  emit();
+}
+
+/* ------------------------------------------------------------------ */
+/* Actions                                                             */
+/* ------------------------------------------------------------------ */
+
+export const actions = {
+  setRoute(route) {
+    state.route = route;
+    if (route === 'settings' && !state.settingsDraft) {
+      state.settingsDraft = clone(state.settings);
+      state.settingsErrors = validateSettings(state.settingsDraft);
+    }
+    emit();
+  },
+
+  dismissNotice() {
+    state.notice = null;
+    emit();
+  },
+
+  /* Game selection ------------------------------------------------- */
+
+  setGameQuery(query) {
+    state.gameQuery = query;
+    emit();
+  },
+
+  selectGame(game) {
+    state.activeGame = clone(game);
+    rememberGame(game);
+    persistGameState();
+    state.notice = { kind: 'info', text: `Active game: ${game.title}.` };
+    emit();
+  },
+
+  setManualField(field, value) {
+    state.manualDraft[field] = value;
+    if (field === 'title') state.manualDraft.error = null;
+    emit();
+  },
+
+  clearManualDraft() {
+    state.manualDraft = { title: '', platform: 'pc', version: '', error: null };
+    emit();
+  },
+
+  submitManualGame() {
+    const draft = state.manualDraft;
+    const title = draft.title.trim();
+    if (!title) {
+      draft.error = 'Enter a game title to add it.';
+      emit();
+      return { ok: false };
+    }
+    const duplicate = [...state.customGames, ...SUPPORTED_GAMES].some(
+      (game) => game.title.trim().toLowerCase() === title.toLowerCase()
+    );
+    if (duplicate) {
+      draft.error = 'That game is already in the list.';
+      emit();
+      return { ok: false };
+    }
+
+    const game = {
+      id: `custom-${Date.now()}`,
+      title,
+      platform: draft.platform,
+      platforms: [draft.platform],
+      version: draft.version.trim(),
+      profile: 'Manual entry — reference notes only',
+      custom: true
+    };
+
+    state.customGames = [...state.customGames, game];
+    writeJSON(STORAGE_KEYS.games, state.customGames);
+    state.manualDraft = { title: '', platform: 'pc', version: '', error: null };
+    actions.selectGame(game);
+    state.notice = {
+      kind: 'info',
+      text: `${title} added. Game data is not available for it: translation runs in demo mode.`
+    };
+    emit();
+    return { ok: true };
+  },
+
+  /* Translation configuration -------------------------------------- */
+
+  setConfigField(path, value) {
+    if (path === 'mode') {
+      state.config.mode = value;
+      state.config.subtitlesEnabled = value === 'subtitles' || value === 'subtitles_dubbing';
+      state.config.dubbingEnabled = value === 'dubbing' || value === 'subtitles_dubbing';
+    } else if (path === 'sourceLanguage') {
+      state.config.sourceLanguage = value;
+      state.config.autoDetectSource = value === 'auto';
+    } else {
+      setPath(state.config, path, value);
+    }
+    writeJSON(STORAGE_KEYS.config, state.config);
+    emit();
+  },
+
+  setOutputFlag(field, value) {
+    if (field === 'subtitles') state.config.subtitlesEnabled = value;
+    if (field === 'dubbing') state.config.dubbingEnabled = value;
+    state.config.mode = deriveMode(
+      state.config.subtitlesEnabled,
+      state.config.dubbingEnabled
+    );
+    writeJSON(STORAGE_KEYS.config, state.config);
+    emit();
+  },
+
+  resetConfig() {
+    state.config = clone(DEFAULT_CONFIG);
+    writeJSON(STORAGE_KEYS.config, state.config);
+    state.notice = { kind: 'info', text: 'Translation configuration reset to defaults.' };
+    emit();
+  },
+
+  testAudio() {
+    state.notice = {
+      kind: 'error',
+      text: 'Test audio unavailable: no audio input or output backend is connected in this build. Nothing was played.'
+    };
+    emit();
+    return { ok: false };
+  },
+
+  /* Engine --------------------------------------------------------- */
+
+  startTranslation() {
+    const problem = validateStart();
+    if (problem) {
+      state.engine.error = problem;
+      state.notice = { kind: 'error', text: problem };
+      emit();
+      return { ok: false, error: problem };
+    }
+    if (ticker) stopTicker();
+    scriptCursor = 0;
+    state.engine = {
+      phase: 'running',
+      startedAt: Date.now(),
+      segments: [],
+      error: null
+    };
+    state.correction = null;
+    state.notice = {
+      kind: 'info',
+      text: `Demo translation started for ${state.activeGame.title}. Fixture subtitles only — no audio is captured and no backend is connected.`
+    };
+    pushDemoSegment();
+    startTicker();
+    return { ok: true };
+  },
+
+  pauseTranslation() {
+    if (state.engine.phase !== 'running') return { ok: false };
+    stopTicker();
+    state.engine.phase = 'paused';
+    state.notice = {
+      kind: 'info',
+      text: 'Translation paused. Resume when you are ready to continue.'
+    };
+    emit();
+    return { ok: true };
+  },
+
+  resumeTranslation() {
+    if (state.engine.phase !== 'paused') return { ok: false };
+    state.engine.phase = 'running';
+    startTicker();
+    state.notice = {
+      kind: 'info',
+      text: 'Translation resumed in demo mode: fixture subtitles only.'
+    };
+    emit();
+    return { ok: true };
+  },
+
+  stopTranslation() {
+    if (state.engine.phase === 'idle') return { ok: false };
+    endSession();
+    state.notice = {
+      kind: 'info',
+      text: 'Translation stopped. The session summary is available on Home.'
+    };
+    emit();
+    return { ok: true };
+  },
+
+  addDemoSegment() {
+    if (state.engine.phase === 'idle') return { ok: false };
+    pushDemoSegment();
+    return { ok: true };
+  },
+
+  /* Live Studio ---------------------------------------------------- */
+
+  setStudioTool(toolId) {
+    state.studioTool = state.studioTool === toolId ? null : toolId;
+    emit();
+  },
+
+  closeStudioTool() {
+    state.studioTool = null;
+    emit();
+  },
+
+  startCorrection(segmentId, currentTranslation) {
+    state.correction = { segmentId, text: currentTranslation || '', error: null };
+    emit();
+  },
+
+  setCorrectionText(text) {
+    if (!state.correction) return;
+    state.correction.text = text;
+    state.correction.error = null;
+    emit();
+  },
+
+  saveCorrection() {
+    if (!state.correction) return { ok: false };
+    const text = state.correction.text.trim();
+    if (!text) {
+      state.correction.error = 'A correction cannot be empty.';
+      emit();
+      return { ok: false };
+    }
+    const segmentId = state.correction.segmentId;
+    state.engine.segments = state.engine.segments.map((segment) =>
+      segment.id === segmentId
+        ? {
+            ...segment,
+            translation: text,
+            translationStatus: 'corrected',
+            corrected: true
+          }
+        : segment
+    );
+    state.correction = null;
+    state.notice = {
+      kind: 'info',
+      text: 'Correction saved locally for this segment. It is not sent to any translation service.'
+    };
+    emit();
+    return { ok: true };
+  },
+
+  cancelCorrection() {
+    state.correction = null;
+    emit();
+  },
+
+  previewVoice() {
+    state.notice = {
+      kind: 'error',
+      text: 'Voice preview unavailable: no text-to-speech backend is connected. No audio was generated.'
+    };
+    emit();
+    return { ok: false };
+  },
+
+  setImage(target, payload) {
+    const bucket = target === 'exploration' ? state.exploration : state.scan;
+    if (payload && payload.error) {
+      bucket.error = payload.error;
+      emit();
+      return;
+    }
+    bucket.image = { name: payload.name, url: payload.url };
+    bucket.error = null;
+    bucket.result = null;
+    emit();
+  },
+
+  clearImage(target) {
+    const bucket = target === 'exploration' ? state.exploration : state.scan;
+    bucket.image = null;
+    bucket.result = null;
+    bucket.error = null;
+    emit();
+  },
+
+  setScanQuestion(question) {
+    state.scan.question = question;
+    state.scan.questionError = null;
+    emit();
+  },
+
+  runScan() {
+    if (!state.scan.image) {
+      state.scan.error = 'Add a screenshot before scanning.';
+      emit();
+      return { ok: false };
+    }
+    state.scan.error = null;
+    state.scan.result = aiServiceResult('scan');
+    emit();
+    return { ok: true };
+  },
+
+  runExploration() {
+    if (!state.exploration.image) {
+      state.exploration.error = 'Add a map or screenshot before analysing.';
+      emit();
+      return { ok: false };
+    }
+    state.exploration.error = null;
+    state.exploration.result = aiServiceResult('exploration');
+    emit();
+    return { ok: true };
+  },
+
+  setBrainQuery(query) {
+    state.brain.query = query;
+    state.brain.error = null;
+    emit();
+  },
+
+  askBrain() {
+    const query = state.brain.query.trim();
+    if (!query) {
+      state.brain.error = 'Type a question about the game first.';
+      emit();
+      return { ok: false };
+    }
+    state.brain.result = brainSearch(query);
+    state.brain.error = null;
+    emit();
+    return { ok: true };
+  },
+
+  askQuest() {
+    const question = state.quest.question.trim();
+    if (!question) {
+      state.quest.error = 'Type a question about the quest first.';
+      emit();
+      return { ok: false };
+    }
+    state.quest.answer = askAI({ question, kind: 'quest' });
+    state.quest.error = null;
+    emit();
+    return { ok: true };
+  },
+
+  setQuestQuestion(question) {
+    state.quest.question = question;
+    state.quest.error = null;
+    emit();
+  },
+
+  askEnemy() {
+    const question = state.enemy.question.trim();
+    if (!question) {
+      state.enemy.error = 'Type a question about this enemy first.';
+      emit();
+      return { ok: false };
+    }
+    state.enemy.answer = askAI({ question, kind: 'enemy' });
+    state.enemy.error = null;
+    emit();
+    return { ok: true };
+  },
+
+  setEnemyQuestion(question) {
+    state.enemy.question = question;
+    state.enemy.error = null;
+    emit();
+  },
+
+  setSpoilerLevel(level) {
+    state.spoilerLevel = level;
+    emit();
+  },
+
+  setCompanionField(field, value) {
+    state.companion[field] = value;
+    emit();
+  },
+
+  setCompanionDraft(text) {
+    state.companion.draft = text;
+    state.companion.error = null;
+    emit();
+  },
+
+  sendCompanionMessage() {
+    const message = state.companion.draft.trim();
+    if (!message) {
+      state.companion.error = 'Type a message for the companion first.';
+      emit();
+      return { ok: false };
+    }
+    const history = [
+      ...state.companion.messages,
+      { role: 'user', text: message, source: 'local' },
+      companionReply({
+        message,
+        personality: state.companion.personality,
+        style: state.companion.style,
+        gameTitle: state.activeGame ? state.activeGame.title : null
+      })
+    ];
+    state.companion.messages = history;
+    state.companion.draft = '';
+    state.companion.error = null;
+    emit();
+    return { ok: true };
+  },
+
+  clearCompanion() {
+    state.companion.messages = [];
+    state.companion.draft = '';
+    state.companion.error = null;
+    emit();
+  },
+
+  addCoopMember() {
+    const draft = state.coop.draft;
+    const name = draft.name.trim();
+    if (!name) {
+      draft.error = 'Enter a team member name.';
+      emit();
+      return { ok: false };
+    }
+    state.coop.members = [
+      ...state.coop.members,
+      { id: `member-${Date.now()}`, name, role: draft.role, language: draft.language }
+    ];
+    state.coop.draft = { name: '', role: draft.role, language: draft.language, error: null };
+    emit();
+    return { ok: true };
+  },
+
+  setCoopDraftField(field, value) {
+    state.coop.draft[field] = value;
+    if (field === 'name') state.coop.draft.error = null;
+    emit();
+  },
+
+  removeCoopMember(id) {
+    state.coop.members = state.coop.members.filter((member) => member.id !== id);
+    emit();
+  },
+
+  setCoopField(field, value) {
+    state.coop[field] = value;
+    emit();
+  },
+
+  setCoopChatText(text) {
+    state.coop.chat.text = text;
+    state.coop.chat.error = null;
+    emit();
+  },
+
+  translateChat() {
+    const text = state.coop.chat.text.trim();
+    if (!text) {
+      state.coop.chat.error = 'Type a chat message to translate.';
+      emit();
+      return { ok: false };
+    }
+    state.coop.chat.result = {
+      source: 'unsupported',
+      body: 'Chat translation is unavailable: no translation backend is connected.',
+      items: [`Message kept as-is: “${text}”`]
+    };
+    state.coop.chat.error = null;
+    emit();
+    return { ok: true };
+  },
+
+  /* Personal dictionary ------------------------------------------- */
+
+  setDictionaryDraft(field, value) {
+    state.dictionaryDraft[field] = value;
+    if (field === 'term') state.dictionaryDraft.error = null;
+    emit();
+  },
+
+  addDictionaryTerm() {
+    const draft = state.dictionaryDraft;
+    const term = draft.term.trim();
+    if (!term) {
+      draft.error = 'Enter a term to save it.';
+      emit();
+      return { ok: false };
+    }
+    const duplicate = state.dictionary.some(
+      (entry) => entry.term.trim().toLowerCase() === term.toLowerCase()
+    );
+    if (duplicate) {
+      draft.error = 'That term is already in your dictionary.';
+      emit();
+      return { ok: false };
+    }
+    state.dictionary = [
+      { id: `term-${Date.now()}`, term, note: draft.note.trim(), custom: true },
+      ...state.dictionary
+    ];
+    state.dictionaryDraft = { term: '', note: '', error: null };
+    writeJSON(STORAGE_KEYS.dictionary, state.dictionary);
+    emit();
+    return { ok: true };
+  },
+
+  removeDictionaryTerm(id) {
+    state.dictionary = state.dictionary.filter((entry) => entry.id !== id);
+    writeJSON(STORAGE_KEYS.dictionary, state.dictionary);
+    emit();
+  },
+
+  clearDictionary() {
+    state.dictionary = [];
+    writeJSON(STORAGE_KEYS.dictionary, state.dictionary);
+    state.notice = {
+      kind: 'info',
+      text: 'Personal game dictionary cleared. Built-in demo entries were removed too.'
+    };
+    emit();
+  },
+
+  /* Settings ------------------------------------------------------- */
+
+  setSettingsField(path, value) {
+    if (!state.settingsDraft) state.settingsDraft = clone(state.settings);
+    setPath(state.settingsDraft, path, value);
+    state.settingsErrors = validateSettings(state.settingsDraft);
+    emit();
+  },
+
+  saveSettings() {
+    const draft = state.settingsDraft || clone(state.settings);
+    const errors = validateSettings(draft);
+    state.settingsErrors = errors;
+    if (Object.keys(errors).length) {
+      state.notice = { kind: 'error', text: 'Fix the highlighted settings before saving.' };
+      emit();
+      return { ok: false };
+    }
+
+    const previous = state.settings;
+    const applied = [];
+
+    // Only preferences you actually changed are pushed into the live
+    // translation configuration, so saving an unrelated field keeps the target
+    // language chosen on Home.
+    if (draft.general.defaultTargetLanguage !== previous.general.defaultTargetLanguage) {
+      state.config.targetLanguage = draft.general.defaultTargetLanguage;
+      applied.push(`target language → ${languageLabel(draft.general.defaultTargetLanguage)}`);
+    }
+    if (draft.audio.voicePreferences !== previous.audio.voicePreferences) {
+      state.config.voiceId = draft.audio.voicePreferences;
+      applied.push('voice preference');
+    }
+    const subtitleChanged =
+      draft.subtitles.fontSize !== previous.subtitles.fontSize ||
+      draft.subtitles.position !== previous.subtitles.position ||
+      draft.subtitles.showOriginal !== previous.subtitles.showOriginal ||
+      draft.subtitles.showTranslation !== previous.subtitles.showTranslation;
+    if (subtitleChanged) {
+      state.config.subtitlePrefs = {
+        fontSize: draft.subtitles.fontSize,
+        position: draft.subtitles.position,
+        showOriginal: draft.subtitles.showOriginal,
+        showTranslation: draft.subtitles.showTranslation
+      };
+      applied.push('subtitle preferences');
+    }
+
+    state.settings = clone(draft);
+    state.settingsDraft = null;
+    writeJSON(STORAGE_KEYS.settings, state.settings);
+    writeJSON(STORAGE_KEYS.config, state.config);
+    state.notice = {
+      kind: 'info',
+      text: applied.length
+        ? `Settings saved. Applied to the translation setup: ${applied.join(', ')}.`
+        : 'Settings saved on this device.'
+    };
+    emit();
+    return { ok: true };
+  },
+
+  cancelSettings() {
+    state.settingsDraft = null;
+    state.settingsErrors = {};
+    emit();
+    return { ok: true };
+  },
+
+  resetSettings() {
+    state.settingsDraft = clone(DEFAULT_SETTINGS);
+    state.settingsErrors = {};
+    state.notice = {
+      kind: 'info',
+      text: 'Draft reset to defaults. Save to apply it.'
+    };
+    emit();
+  },
+
+  deleteHistory() {
+    state.sessions = [];
+    state.resumeContext = null;
+    try {
+      window.localStorage.removeItem(STORAGE_KEYS.sessions);
+    } catch (error) {
+      /* storage may be unavailable; state is cleared either way */
+    }
+    state.notice = { kind: 'info', text: 'Local session history deleted.' };
+    emit();
+    return { ok: true };
+  },
+
+  resumeSession(sessionId) {
+    const session = state.sessions.find((entry) => entry.id === sessionId);
+    if (!session) {
+      state.notice = { kind: 'error', text: 'That session is no longer in your history.' };
+      emit();
+      return { ok: false };
+    }
+    state.resumeContext = session;
+    const game = findGame(session.gameId);
+    if (game) {
+      state.activeGame = clone(game);
+      persistGameState();
+    }
+    state.engine = {
+      phase: 'stopped',
+      startedAt: null,
+      segments: Array.isArray(session.segments) ? session.segments.map((segment) => ({ ...segment })) : [],
+      error: null
+    };
+    state.correction = null;
+    state.notice = {
+      kind: 'info',
+      text: `Resumed context from ${new Date(session.startedAt).toLocaleString()}. Translation is not running.`
+    };
+    emit();
+    return { ok: true };
+  }
+};
+
+/* ------------------------------------------------------------------ */
+/* Helpers shared with views                                            */
+/* ------------------------------------------------------------------ */
+
+export function validateSettings(draft) {
+  const errors = {};
+  if (!draft.general.defaultTargetLanguage) {
+    errors['general.defaultTargetLanguage'] = 'Choose a default translation language.';
+  }
+  const shortcutFields = [
+    ['startStop', 'Start/stop translation'],
+    ['pauseResume', 'Pause/resume translation'],
+    ['toggleOverlay', 'Show/hide overlay'],
+    ['openCompanion', 'Open AI companion'],
+    ['screenshot', 'Take screenshot'],
+    ['openStudio', 'Open Live Studio']
+  ];
+  const seen = new Map();
+  for (const [field, label] of shortcutFields) {
+    const value = String(draft.shortcuts[field] || '').trim();
+    const path = `shortcuts.${field}`;
+    if (!value) {
+      errors[path] = `${label} needs a shortcut.`;
+      continue;
+    }
+    const key = value.toLowerCase();
+    if (seen.has(key)) {
+      errors[path] = `“${value}” is already used by ${seen.get(key)}.`;
+    } else {
+      seen.set(key, label);
+    }
+  }
+  return errors;
+}
+
+export function enginePhaseLabel(phase) {
+  if (phase === 'running') return 'Running';
+  if (phase === 'paused') return 'Paused';
+  if (phase === 'stopped') return 'Stopped';
+  return 'Idle';
+}
+
+export function demoTranslationAvailable(targetLanguage) {
+  return DEMO_FIXTURE_TARGETS.includes(targetLanguage);
+}

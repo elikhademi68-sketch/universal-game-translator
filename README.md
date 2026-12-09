@@ -8,7 +8,7 @@ The whole product has three destinations and nothing else:
 | Destination | Contains |
 | --- | --- |
 | **Home** | Game selection, translation setup, engine status, AI Game Intelligence (11 expandable panels, including the AI Game Continuity Engine and the Universal Game Brain) |
-| **Live Studio** | Live translation panel plus 11 contextual AI tool panels (voice, scanner, quest, enemy, build, choices, exploration, achievements, companion, co-op, continuity) |
+| **Live Studio** | Live translation panel plus 12 contextual AI tool panels (voice, scanner, quest, enemy, build, choices, exploration, achievements, companion, co-op, multi-device subtitles, continuity) |
 | **Settings** | One page, seven groups: General, Audio, Subtitles, Overlay, Shortcuts, Performance, Privacy |
 
 Features never become standalone pages: they open as contextual panels, expandable
@@ -116,6 +116,28 @@ entered games the same shape, `findGameByTitle()` powers duplicate prevention, a
 `gameCatalogIssues()` reports duplicate ids/titles or missing platforms if called
 from the console. The selected platform is part of the game context and is written
 into every session summary.
+
+## Multi-device subtitles and account links
+
+The UI supports the journey but cannot perform it in a browser:
+
+- **Steam / PlayStation Network / Xbox** — none can be linked here, and none of
+  them exposes the console's audio or dialogue. `ACCOUNT_LINKS` in
+  `src/data/catalog.js` lists each one with the reason it is unavailable; the rows
+  in Settings → Accounts & devices and Live Studio → Multi-device Subtitles are
+  read from that array. `actions.requestAccountLink` only explains the limitation.
+- **Local relay between devices** — showing the same translated subtitles on a
+  phone, a TV and a monitor at the same time needs a relay server on a computer or
+  NAS on the same network. A browser page cannot open a listening server, so
+  `state.relay` (`address`, `enabled`, `mirrorTv`, `mirrorPhone`, `devices`) is a
+  stored preference, `relay.status` stays `Unsupported`, and
+  `actions.testRelay` reports that nothing answered instead of pretending a
+  connection exists. The relay is the AIGAMERIA-side integration point: it would
+  receive the cue from the game machine and push the subtitle channel to every
+  paired display, including this phone.
+- Console audio capture, speech recognition, translation and TTS still have to run
+  on a device with access to the console audio (capture card / loopback), which is
+  outside this web app.
 
 ## Integration boundaries (for a later AIGAMERIA connection)
 

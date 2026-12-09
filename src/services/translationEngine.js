@@ -16,7 +16,10 @@ export const ENGINE_CAPABILITIES = {
   textToSpeech: false,
   subtitleOverlayWindow: false,
   translationBackend: false,
-  latencyMeasurement: false
+  latencyMeasurement: false,
+  localRelayServer: false,
+  externalDisplayOutput: false,
+  accountLinking: false
 };
 
 const CAPABILITY_NOTES = {
@@ -27,7 +30,10 @@ const CAPABILITY_NOTES = {
   textToSpeech: 'AI voice generation requires a speech backend; none is connected.',
   subtitleOverlayWindow: 'Subtitles render inside Live Studio only. There is no overlay window.',
   translationBackend: 'Demo mode shows fixture subtitles. No translation service is connected.',
-  latencyMeasurement: 'Latency cannot be measured without a translation backend.'
+  latencyMeasurement: 'Latency cannot be measured without a translation backend.',
+  localRelayServer: 'A LAN relay needs a server app on your computer; a browser page cannot host it.',
+  externalDisplayOutput: 'Sending subtitles to a TV, monitor or phone needs that relay server.',
+  accountLinking: 'Steam, PlayStation and Xbox expose no link a browser app can use for game audio.'
 };
 
 /**
@@ -102,6 +108,27 @@ export function describeEngine(state) {
       detail: online
         ? 'Online, but no backend endpoint is configured for this product.'
         : 'The device is offline. Demo fixtures still work locally.'
+    },
+    {
+      id: 'local-relay',
+      label: 'Local subtitle relay (TV / monitor / phone)',
+      status: 'Unsupported',
+      source: 'unsupported',
+      detail: CAPABILITY_NOTES.localRelayServer
+    },
+    {
+      id: 'external-displays',
+      label: 'External displays',
+      status: 'Unsupported',
+      source: 'unsupported',
+      detail: CAPABILITY_NOTES.externalDisplayOutput
+    },
+    {
+      id: 'account-linking',
+      label: 'Game account linking (Steam / PlayStation / Xbox)',
+      status: 'Unsupported',
+      source: 'unsupported',
+      detail: CAPABILITY_NOTES.accountLinking
     },
     {
       id: 'latency',

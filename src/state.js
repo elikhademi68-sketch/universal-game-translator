@@ -13,6 +13,7 @@ import {
   PLATFORMS,
   DEMO_SCRIPT,
   DEMO_FIXTURE_TARGETS,
+  RELAY_DEFAULTS,
   languageLabel,
   languageDirection,
   modeLabel,
@@ -29,7 +30,8 @@ const STORAGE_KEYS = {
   sessions: 'ugt.sessions.v1',
   games: 'ugt.games.v1',
   dictionary: 'ugt.dictionary.v1',
-  gameState: 'ugt.game-state.v1'
+  gameState: 'ugt.game-state.v1',
+  relay: 'ugt.relay.v1'
 };
 
 function readJSON(key, fallback) {
@@ -113,6 +115,7 @@ const storedGameState = readJSON(STORAGE_KEYS.gameState, null) || {};
 const storedGames = readJSON(STORAGE_KEYS.games, []);
 const storedSessions = readJSON(STORAGE_KEYS.sessions, []);
 const storedDictionary = readJSON(STORAGE_KEYS.dictionary, null);
+const storedRelay = readJSON(STORAGE_KEYS.relay, null);
 
 function freshSessions() {
   const sessions = Array.isArray(storedSessions) ? storedSessions : [];
@@ -173,6 +176,34 @@ const state = {
     draft: { name: '', role: 'DPS', language: 'en', error: null },
     objective: 'Hold the eastern gate while the convoy wagons are searched.',
     chat: { text: '', result: null, error: null }
+  },
+
+  /**
+   * Multi-device subtitle relay. The preferences are stored locally; the relay
+   * server itself would have to run on a computer on the same network, which a
+   * browser page cannot do.
+   */
+  relay: {
+    enabled: storedRelay && typeof storedRelay.enabled === 'boolean' ? storedRelay.enabled : RELAY_DEFAULTS.enabled,
+    address:
+      storedRelay && typeof storedRelay.address === 'string'
+        ? storedRelay.address
+        : RELAY_DEFAULTS.address,
+    channel: RELAY_DEFAULTS.channel,
+    mirrorTv: storedRelay ? storedRelay.mirrorTv !== false : RELAY_DEFAULTS.mirrorTv,
+    mirrorPhone: storedRelay
+      ? storedRelay.mirrorPhone !== false
+      : RELAY_DEFAULTS.mirrorPhone,
+    devices:
+      storedRelay && Array.isArray(storedRelay.devices)
+        ? storedRelay.devices
+        : [
+            { id: 'display-tv', name: 'Living-room TV', role: 'tv' },
+            { id: 'display-phone', name: 'This phone', role: 'phone' }
+          ],
+    draft: { name: '', role: 'monitor', error: null },
+    error: null,
+    status: 'Unsupported'
   },
 
   notice: null
@@ -292,6 +323,18 @@ function persistGameState() {
   writeJSON(STORAGE_KEYS.gameState, {
     activeGame: state.activeGame,
     recentGames: state.recentGames
+  });
+}
+
+/** Relay preferences and the saved receiving displays. */
+function persistRelay() {
+  writeJSON(STORAGE_KEYS.relay, {
+    enabled: state.relay.enabled,
+    address: state.relay.address,
+    channel: state.relay.channel,
+    mirrorTv: state.relay.mirrorTv,
+    mirrorPhone: state.relay.mirrorPhone,
+    devices: state.relay.devices
   });
 }
 
@@ -880,6 +923,70 @@ export const actions = {
     state.coop.chat.error = null;
     emit();
     return { ok: true };
+  },
+
+  /* Multi-device relay --------------------------------------------- */
+
+  setRelayField(path, value) {
+    setPath(state.relay, path, value);
+    state.relay.error = null;
+    persistRelay();
+    emit();
+  },
+
+  setRelayDraftField(field, value) {
+    state.relay.draft[field] = value;
+    if (field === 'name') state.relay.draft.error = null;
+    emit();
+  },
+
+  addRelayDevice() {
+    const draft = state.relay.draft;
+    const name = draft.name.trim();
+    if (!name) {
+      draft.error = 'Enter a name for the receiving display.';
+      emit();
+      return { ok: false };
+    }
+    state.relay.devices = [
+      ...state.relay.devices,
+      { id: `display-${Date.now()}`, name, role: draft.role }
+    ];
+    state.relay.draft = { name: '', role: draft.role, error: null };
+    persistRelay();
+    state.notice = {
+      kind: 'info',
+      text: `${name} saved as a receiving display. It cannot receive subtitles until a relay server runs on your network.`
+    };
+    emit();
+    return { ok: true };
+  },
+
+  removeRelayDevice(id) {
+    const device = state.relay.devices.find((entry) => entry.id === id);
+    state.relay.devices = state.relay.devices.filter((entry) => entry.id !== id);
+    persistRelay();
+    state.notice = device
+      ? { kind: 'info', text: `${device.name} removed from the receiving displays.` }
+      : null;
+    emit();
+  },
+
+  testRelay() {
+    const address = String(state.relay.address || '').trim();
+    if (!address) {
+      state.relay.error = 'Enter the relay server address first.';
+      emit();
+      return { ok: false };
+    }
+    state.relay.error = null;
+    state.relay.status = 'Error';
+    state.notice = {
+      kind: 'error',
+      text: `No relay server answered at ${address}. This web build cannot host one: run the relay app on a computer on the same network. Nothing was sent.`
+    };
+    emit();
+    return { ok: false };
   },
 
   /* Personal dictionary ------------------------------------------- */

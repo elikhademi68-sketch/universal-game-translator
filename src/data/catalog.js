@@ -435,3 +435,60 @@ export const SEED_DICTIONARY = [
     note: 'Local demo entry: character name kept untranslated on purpose.'
   }
 ];
+
+
+/**
+ * Device roles that can receive translated subtitles through a local relay.
+ * A relay server must run on a computer on the same network; this web build
+ * cannot host one.
+ */
+export const DISPLAY_ROLES = [
+  { id: 'tv', label: 'TV' },
+  { id: 'monitor', label: 'Monitor' },
+  { id: 'phone', label: 'Phone' },
+  { id: 'tablet', label: 'Tablet' }
+];
+
+export function displayRoleLabel(id) {
+  const found = DISPLAY_ROLES.find((role) => role.id === id);
+  return found ? found.label : 'Display';
+}
+
+export const RELAY_DEFAULTS = {
+  enabled: false,
+  address: 'http://192.168.1.10:8787',
+  channel: 'local-server',
+  mirrorTv: true,
+  mirrorPhone: true
+};
+
+/**
+ * Game account links.
+ *
+ * None of these can be linked from a browser app today, and none of them would
+ * deliver live dialogue audio even if they were linked: they expose profile or
+ * library data at most.
+ */
+export const ACCOUNT_LINKS = [
+  {
+    id: 'steam',
+    label: 'Steam',
+    status: 'Unsupported',
+    reason:
+      'Steam Web API needs a server-held API key and a Steam ID. It returns profile and library data, not game dialogue or audio.'
+  },
+  {
+    id: 'playstation',
+    label: 'PlayStation Network',
+    status: 'Unsupported',
+    reason:
+      'Sony offers no public API to third-party apps, so a PSN link cannot be built or verified here.'
+  },
+  {
+    id: 'xbox',
+    label: 'Xbox / Microsoft',
+    status: 'Unsupported',
+    reason:
+      'Xbox services need a Microsoft developer account and approval. Linking gives profile data, not the console audio stream.'
+  }
+];

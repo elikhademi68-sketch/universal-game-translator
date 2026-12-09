@@ -564,6 +564,16 @@ main {
   gap: 8px;
 }
 
+/* The tool column is narrow: label above value, never a cramped two-column grid. */
+.studio-aside .definition-list {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 2px;
+}
+
+.studio-aside .definition-list dt {
+  margin-top: 6px;
+}
+
 .tool-nav {
   list-style: none;
   margin: 0 0 8px;

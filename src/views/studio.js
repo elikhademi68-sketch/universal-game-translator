@@ -51,7 +51,10 @@ import {
   voiceLabel,
   languageLabel,
   languageDirection,
-  platformLabel
+  platformLabel,
+  displayRoleLabel,
+  DISPLAY_ROLES,
+  ACCOUNT_LINKS
 } from '../data/catalog.js';
 
 const TOOLS = [
@@ -65,6 +68,7 @@ const TOOLS = [
   { id: 'achievements', label: 'Achievement Hunter' },
   { id: 'companion', label: 'Personal AI Companion' },
   { id: 'coop', label: 'Co-op Intelligence' },
+  { id: 'devices', label: 'Multi-device Subtitles' },
   { id: 'continuity', label: 'AI Game Continuity' }
 ];
 
@@ -109,11 +113,144 @@ const TOOL_META = {
     title: 'Co-op Intelligence',
     description: 'Team roles, objective and multilingual chat translation.'
   },
+  devices: {
+    title: 'Multi-device Subtitles',
+    description: 'Send the translated subtitles to a TV, monitor or phone on the same network.'
+  },
   continuity: {
     title: 'AI Game Continuity',
     description: 'Compact session memory for picking the game back up.'
   }
 };
+
+function devicesContent(state, actions) {
+  const relay = state.relay;
+  const mirrored = relay.devices
+    .filter((device) =>
+      device.role === 'phone' || device.role === 'tablet'
+        ? relay.mirrorPhone
+        : relay.mirrorTv
+    )
+    .map((device) => device.name);
+
+  return h(
+    'div',
+    {},
+    definitionList([
+      [
+        'Relay status',
+        relay.status === 'Error'
+          ? 'Error — no relay answered on this network'
+          : 'Unsupported — this web build cannot host a server'
+      ],
+      ['Relay address', relay.address],
+      ['Subtitle channel', 'Local server on your network (LAN)'],
+      ['Receiving displays', `${relay.devices.length} saved`],
+      ['Mirroring now', mirrored.length ? mirrored.join(' · ') : 'No display selected']
+    ]),
+    h(
+      'div',
+      { class: 'fieldset' },
+      h('h4', {}, 'Local relay server'),
+      textField({
+        id: 'relay-address',
+        label: 'Relay address',
+        value: relay.address,
+        placeholder: 'http://192.168.1.10:8787',
+        hint: 'Address of the relay app on your computer or NAS. The console, this phone and the TV must share the network.',
+        onChange: (value) => actions.setRelayField('address', value)
+      }),
+      checkboxField({
+        id: 'relay-enabled',
+        label: 'Use the local relay',
+        checked: relay.enabled,
+        hint: 'A browser page cannot open a listening server, so this stays a preference until the relay app exists.',
+        onChange: (checked) => actions.setRelayField('enabled', checked)
+      }),
+      checkboxField({
+        id: 'relay-mirror-tv',
+        label: 'Show subtitles on TV / monitor',
+        checked: relay.mirrorTv,
+        onChange: (checked) => actions.setRelayField('mirrorTv', checked)
+      }),
+      checkboxField({
+        id: 'relay-mirror-phone',
+        label: 'Show subtitles on the paired phone',
+        checked: relay.mirrorPhone,
+        onChange: (checked) => actions.setRelayField('mirrorPhone', checked)
+      }),
+      relay.error ? h('p', { class: 'error', role: 'alert' }, relay.error) : null,
+      buttonRow([
+        button({ label: 'Test connection', onClick: () => actions.testRelay() })
+      ])
+    ),
+    h('h4', {}, 'Receiving displays'),
+    relay.devices.length
+      ? h(
+          'ul',
+          { class: 'bullet-list' },
+          relay.devices.map((device) =>
+            h(
+              'li',
+              {},
+              `${device.name} — ${displayRoleLabel(device.role)} `,
+              sourceBadge('unsupported', 'Not connected'),
+              ' ',
+              button({
+                label: 'Remove',
+                ariaLabel: `Remove ${device.name}`,
+                onClick: () => actions.removeRelayDevice(device.id)
+              })
+            )
+          )
+        )
+      : emptyState('No receiving display saved yet.'),
+    h(
+      'div',
+      { class: 'fieldset' },
+      h('h4', {}, 'Add a receiving display'),
+      textField({
+        id: 'relay-device-name',
+        label: 'Display name',
+        value: relay.draft.name,
+        placeholder: 'e.g. Bedroom TV',
+        error: relay.draft.error,
+        onInput: (value) => actions.setRelayDraftField('name', value)
+      }),
+      selectField({
+        id: 'relay-device-role',
+        label: 'Display role',
+        value: relay.draft.role,
+        options: DISPLAY_ROLES.map((role) => ({ value: role.id, label: role.label })),
+        onChange: (value) => actions.setRelayDraftField('role', value)
+      }),
+      buttonRow([
+        button({
+          label: 'Add display',
+          variant: 'primary',
+          onClick: () => actions.addRelayDevice()
+        })
+      ])
+    ),
+    h('h4', {}, 'Game account links'),
+    h(
+      'ul',
+      { class: 'bullet-list' },
+      ACCOUNT_LINKS.map((link) =>
+        h(
+          'li',
+          {},
+          `${link.label} `,
+          sourceBadge('unsupported', 'Not linkable here'),
+          ` — ${link.reason}`
+        )
+      )
+    ),
+    demoNote(
+      'Subtitles reach a TV, monitor or phone only through a relay app on a computer on the same network. This web build captures no console audio and cannot host that server.'
+    )
+  );
+}
 
 function voiceContent(state, actions) {
   const config = state.config;
@@ -765,6 +902,7 @@ function toolContent(toolId, state, actions) {
   if (toolId === 'achievements') return achievementsContent();
   if (toolId === 'companion') return companionContent(state, actions);
   if (toolId === 'coop') return coopContent(state, actions);
+  if (toolId === 'devices') return devicesContent(state, actions);
   if (toolId === 'continuity') return continuityContent(state, actions);
   return null;
 }

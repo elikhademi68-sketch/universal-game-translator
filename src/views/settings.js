@@ -1,5 +1,5 @@
 /** SETTINGS — one page with grouped preference sections. */
-import { h, block, fieldsetBlock } from '../components/dom.js';
+import { h, block, fieldsetBlock, sourceBadge } from '../components/dom.js';
 import {
   button,
   buttonRow,
@@ -10,7 +10,14 @@ import {
 } from '../components/formControls.js';
 import { platformSelector } from '../components/selectors.js';
 import { confirmationDialog, noticeBar } from '../components/panels.js';
-import { LANGUAGES, SUBTITLE_POSITIONS, FONT_SIZES, VOICES, languageDirection } from '../data/catalog.js';
+import {
+  LANGUAGES,
+  SUBTITLE_POSITIONS,
+  FONT_SIZES,
+  VOICES,
+  languageDirection,
+  ACCOUNT_LINKS
+} from '../data/catalog.js';
 
 function optionList(values) {
   return values.map((value) => ({ value, label: value }));
@@ -388,6 +395,46 @@ export function renderSettings(app) {
     ])
   );
 
+  const accounts = fieldsetBlock(
+    'Accounts & devices',
+    h(
+      'p',
+      { class: 'hint' },
+      'Game accounts cannot be linked from this build. Each row says what an integration would need, and a local subtitle relay needs a server on your own network.'
+    ),
+    h(
+      'ul',
+      { class: 'bullet-list' },
+      ACCOUNT_LINKS.map((link) =>
+        h(
+          'li',
+          {},
+          `${link.label} `,
+          sourceBadge('unsupported', 'Not linkable here'),
+          ` — ${link.reason}`
+        )
+      )
+    ),
+    textField({
+      id: 'settings-relay-address',
+      label: 'Local subtitle relay address (LAN)',
+      value: state.relay.address,
+      placeholder: 'http://192.168.1.10:8787',
+      hint: 'Saved immediately on this device. Live Studio → Multi-device Subtitles uses it.',
+      onChange: (value) => actions.setRelayField('address', value)
+    }),
+    checkboxField({
+      id: 'settings-relay-enabled',
+      label: 'Use the local subtitle relay',
+      checked: state.relay.enabled,
+      hint: 'The relay app itself must run on your computer or NAS; a browser page cannot host it.',
+      onChange: (checked) => actions.setRelayField('enabled', checked)
+    }),
+    buttonRow([
+      button({ label: 'Test relay connection', onClick: () => actions.testRelay() })
+    ])
+  );
+
   return h(
     'div',
     { class: 'view view--settings' },
@@ -405,7 +452,18 @@ export function renderSettings(app) {
     block(
       'Preferences',
       'One page, grouped by area. Save applies the draft; Cancel discards your changes.',
-      h('div', { class: 'settings-groups' }, general, audio, subtitles, overlay, shortcuts, performance, privacy)
+      h(
+        'div',
+        { class: 'settings-groups' },
+        general,
+        audio,
+        subtitles,
+        overlay,
+        shortcuts,
+        performance,
+        privacy,
+        accounts
+      )
     ),
     formActions([
       button({

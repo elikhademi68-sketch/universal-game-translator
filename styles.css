@@ -47,12 +47,25 @@ p {
 
 ul {
   margin: 0 0 8px;
-  padding-left: 20px;
+  padding-inline-start: 20px;
+}
+
+/*
+ * Text direction is handled per text run, not per block: DOM string children are
+ * wrapped in inline `dir="auto"` spans by `appendAll()`. Blocks therefore keep
+ * the shell direction (`text-align: start`, list markers, table cells) while each
+ * run keeps its own reading direction.
+ *
+ * A block that carries an explicit `dir` (original dialogue, translated dialogue)
+ * decides the direction for everything inside it.
+ */
+.bidi-text {
+  text-align: start;
 }
 
 .skip-link {
   position: absolute;
-  left: -9999px;
+  inset-inline-start: -9999px;
 }
 
 .skip-link:focus {
@@ -70,7 +83,7 @@ ul {
 }
 
 .primary-nav {
-  border-right: 1px solid #d0d0d0;
+  border-inline-end: 1px solid #d0d0d0;
   padding: 12px;
   min-width: 0;
 }
@@ -308,7 +321,7 @@ main {
   font-size: 0.72rem;
   text-transform: uppercase;
   letter-spacing: 0.02em;
-  margin-left: 4px;
+  margin-inline-start: 4px;
   white-space: nowrap;
 }
 
@@ -342,7 +355,7 @@ main {
 .status-table thead th,
 .status-table td,
 .status-table tbody th {
-  text-align: left;
+  text-align: start;
   border-bottom: 1px solid #e0e0e0;
   padding: 6px;
   vertical-align: top;
@@ -501,11 +514,13 @@ main {
 
 .definition-list dt {
   font-weight: 600;
+  text-align: start;
 }
 
 .definition-list dd {
   margin: 0;
   overflow-wrap: anywhere;
+  text-align: start;
 }
 
 .session-list {
@@ -560,7 +575,7 @@ main {
 
 .tool-nav button {
   white-space: normal;
-  text-align: left;
+  text-align: start;
 }
 
 .tool-nav button[aria-pressed="true"] {
@@ -733,10 +748,9 @@ main {
 
   .primary-nav {
     position: fixed;
-    left: 0;
-    right: 0;
+    inset-inline: 0;
     bottom: 0;
-    border-right: 0;
+    border-inline-end: 0;
     border-top: 1px solid #d0d0d0;
     background: #fff;
     padding: 6px;

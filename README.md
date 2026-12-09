@@ -60,9 +60,66 @@ Demo / unavailable (always labelled in the UI):
 - Voice preview and "Test audio" state plainly that nothing was played.
 - Achievement, enemy, quest, map and build data are reference fixtures, not game data.
 
+## Persian / RTL readiness
+
+- The shell direction comes from the application language (Settings → General):
+  Persian (`fa`) and Arabic (`ar`) set `<html dir="rtl" lang="fa|ar">`, everything
+  else sets `dir="ltr"`. `applyDocumentLanguage()` / `syncDocumentLanguage()` in
+  `src/state.js` are the only place that touches the document direction; saving
+  settings applies it, Cancel reverts it, and the app language select previews it
+  immediately.
+- Layout uses logical properties (`border-inline-end`, `inset-inline-start`,
+  `padding-inline-start`, `text-align: start`), so the sidebar, mobile bottom bar,
+  form controls and panels mirror in RTL without a second stylesheet.
+- Direction is resolved per text run, not per block: every string child rendered by
+  `appendAll()` in `src/components/dom.js` becomes an inline
+  `span[dir="auto"]`. The block keeps the shell direction, so headings, labels,
+  table cells and list markers stay mirrored (a bullet stays next to its sentence, a
+  label stays beside its value), while each text keeps its own reading direction —
+  English copy keeps its full stop at the end inside the RTL shell and Persian reads
+  right-to-left. A block that carries an explicit `dir` is never wrapped: original
+  dialogue uses its source language's direction and translated dialogue the target
+  language's (`languageDirection(code)` in `src/data/catalog.js`), so a mixed line
+  such as «Vetra» در فاز ۲، ۴۵٪ … keeps its base direction. The subtitle preview
+  states its text direction in its header line.
+- Text inputs and textareas use `dir="auto"`, so English typed in the RTL shell
+  stays LTR and Persian stays RTL.
+- Mixed-content demo line for visual checks: "Vetra takes 45% less fire damage in
+  phase 2." and its Persian translation «Vetra» در فاز ۲، ۴۵٪ آسیب آتش کمتری می‌گیرد.
+  (last entry of `DEMO_SCRIPT`). Run a translation with Persian selected to see it in
+  Live Studio.
+- **SRT / ASS:** this UI has no subtitle file import, parsing or export, so there is
+  nothing file-level to test. Subtitle handling was verified at the text level only:
+  Persian cues, mixed Persian/Latin cues with digits, and multi-sentence cues in the
+  subtitle preview and the dialogue list.
+- **Font configuration (for the styling phase):** the UI only sets `lang`/`dir`
+  hooks. A designer should add a Persian-capable stack for
+  `html[lang="fa"], html[lang="ar"]`, for example
+  `"Vazirmatn", "IRANSansX", "Noto Sans Arabic", Tahoma, sans-serif`, load the
+  variable font in the shell, and keep `font-feature-settings` per font. Shaping
+  (joining forms, Persian digits) is done by the platform text engine and must not
+  be re-implemented in CSS. All strings stay in `dir="auto"`/`.bidi-text` blocks so
+  the font swap cannot change text order.
+
+## Game catalog
+
+`SUPPORTED_GAMES` in `src/data/catalog.js` is the only place a game is defined.
+To add one, append an entry:
+
+```js
+{ id: 'unique-id', title: 'Game title', platforms: ['pc', 'playstation'], version: '1.0.0' }
+```
+
+Selection, search, duplicate prevention, platform choices and session labels all read
+this array, so no component changes are needed. `normalizeGame()` gives manually
+entered games the same shape, `findGameByTitle()` powers duplicate prevention, and
+`gameCatalogIssues()` reports duplicate ids/titles or missing platforms if called
+from the console. The selected platform is part of the game context and is written
+into every session summary.
+
 ## Integration boundaries (for a later AIGAMERIA connection)
 
-- **Game context** — `state.activeGame` (`{id, title, platform, ranges of platforms, version}`); set by `actions.selectGame`.
+- **Game context** — `state.activeGame` (`{id, title, platforms, platform, version}`); set by `actions.selectGame` and `actions.setGamePlatform`.
 - **Translation configuration** — `state.config` (source/target language, mode, outputs, volumes, voice, subtitle prefs).
 - **Engine** — `src/services/translationEngine.js`. `ENGINE_CAPABILITIES` is the single place where capture, recognition, TTS, overlay and backend support are declared; `describeEngine(state)` builds the status rows from those flags.
 - **AI tools interface** — `src/services/aiService.js`: `askAI`, `brainSearch`, `companionReply`, `aiServiceResult`. Replace the bodies, keep the return shapes (`{ok, source, title, body, items}`).

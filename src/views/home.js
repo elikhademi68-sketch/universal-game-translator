@@ -16,6 +16,7 @@ import {
 import {
   gameSelector,
   activeGameSummary,
+  gamePlatformSelector,
   spoilerSelector
 } from '../components/selectors.js';
 import { createTranslationSettings } from '../components/translationSettings.js';
@@ -152,32 +153,29 @@ function intelligenceContent(item, ctx) {
     case 'continuity': {
       const sessions = state.sessions;
       const last = sessions[0] || null;
+      const storedDialogue =
+        last && Array.isArray(last.segments) ? last.segments.length : 0;
       return h(
         'div',
         {},
-        h(
-          'p',
-          { class: 'section-note' },
-          'Session context recorded by this app. Game story facts are demo fixtures unless marked otherwise.'
-        ),
+        h('h4', {}, 'Recorded by this app'),
         definitionList([
           [
             'Last played session',
             last
-              ? `${last.gameTitle} · ${new Date(last.startedAt).toLocaleString()} (recorded locally)`
+              ? `${last.gameTitle} · ${new Date(last.startedAt).toLocaleString()}`
               : 'No session recorded yet.'
           ],
-          ['Last known location', CONTINUITY.lastLocation],
-          ['Completed quests', CONTINUITY.completedQuests.join(' · ')],
-          ['Active quests', CONTINUITY.activeQuests.join(' · ')],
-          ['Important dialogue', CONTINUITY.importantDialogue.join(' · ')],
-          ['Player decisions', CONTINUITY.decisions.join(' · ')],
-          ['Important characters', CONTINUITY.characters.join(' · ')],
-          ['Collected items', CONTINUITY.items.join(' · ')],
-          ['Unresolved clues', CONTINUITY.clues.join(' · ')],
-          ['Session summaries', CONTINUITY.summaries.join(' · ')]
+          [
+            'Dialogue stored for resume',
+            last
+              ? storedDialogue
+                ? `${storedDialogue} dialogue segment(s)`
+                : 'None — this session was recorded before dialogue snapshots'
+              : '—'
+          ],
+          ['Session summaries', `${sessions.length} recorded on this device`]
         ]),
-        sourceBadge('demo', 'Demo story context'),
         sessions.length
           ? h(
               'div',
@@ -202,6 +200,20 @@ function intelligenceContent(item, ctx) {
           : emptyState(
               'No sessions recorded yet. Start translation to create a local session summary.'
             ),
+        h('h4', {}, 'Demo story context (not from your game)'),
+        demoNote(
+          'Story facts below are local reference fixtures. No save file, quest log or inventory is read from the game.'
+        ),
+        definitionList([
+          ['Last known location', CONTINUITY.lastLocation],
+          ['Completed quests', CONTINUITY.completedQuests.join(' · ')],
+          ['Active quests', CONTINUITY.activeQuests.join(' · ')],
+          ['Important dialogue', CONTINUITY.importantDialogue.join(' · ')],
+          ['Player decisions', CONTINUITY.decisions.join(' · ')],
+          ['Important characters', CONTINUITY.characters.join(' · ')],
+          ['Collected items', CONTINUITY.items.join(' · ')],
+          ['Unresolved clues', CONTINUITY.clues.join(' · ')]
+        ]),
         buttonRow([
           button({
             label: 'Continue from last session',
@@ -375,7 +387,9 @@ export function renderHome(app) {
       ? h(
           'p',
           { class: 'muted' },
-          'A translation session is running. It is summarised on Home after you stop it.'
+          state.engine.phase === 'paused'
+            ? 'Translation is paused. The session is summarised on Home after you stop it.'
+            : 'A translation session is running. It is summarised on Home after you stop it.'
         )
       : null,
     state.notice ? noticeBar(state.notice, () => actions.dismissNotice()) : null
@@ -407,6 +421,14 @@ export function renderHome(app) {
       'Game selection',
       'The selected game sets the context for the whole app. Built-in games are reference profiles: no game API is connected.',
       activeGameSummary(state.activeGame),
+      state.activeGame
+        ? gamePlatformSelector({
+            game: state.activeGame,
+            platforms: state.activeGame.platforms,
+            value: state.activeGame.platform,
+            onChange: (value) => actions.setGamePlatform(value)
+          })
+        : null,
       gameSelector({ state, actions })
     ),
     createTranslationSettings({ state, actions, navigate }),

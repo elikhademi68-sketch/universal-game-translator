@@ -10,7 +10,7 @@ import {
 } from '../components/formControls.js';
 import { platformSelector } from '../components/selectors.js';
 import { confirmationDialog, noticeBar } from '../components/panels.js';
-import { LANGUAGES, SUBTITLE_POSITIONS, FONT_SIZES, VOICES } from '../data/catalog.js';
+import { LANGUAGES, SUBTITLE_POSITIONS, FONT_SIZES, VOICES, languageDirection } from '../data/catalog.js';
 
 function optionList(values) {
   return values.map((value) => ({ value, label: value }));
@@ -110,6 +110,11 @@ export function renderSettings(app) {
         state.config.targetLanguage
       }.`
     ),
+    h(
+      'p',
+      { class: 'hint' },
+      `Interface direction: ${languageDirection(draft.general.appLanguage).toUpperCase()} — Persian and Arabic switch the whole shell to RTL.`
+    ),
     selectField({
       id: 'settings-app-language',
       label: 'Application language',
@@ -118,7 +123,7 @@ export function renderSettings(app) {
         value: language.code,
         label: language.label
       })),
-      hint: 'Stored as a preference. The interface text in this build is English.',
+      hint: 'Applied to the interface direction immediately. The interface copy in this build is English.',
       onChange: set('general.appLanguage')
     }),
     selectField({

@@ -16,20 +16,27 @@ export const PLATFORMS = [
   { id: 'other', label: 'Other' }
 ];
 
+/**
+ * Languages selectable in the UI.
+ *
+ * `direction` is the writing direction of the language itself and is used for
+ * per-text `dir`/`lang` attributes, not for the application layout. The
+ * application layout follows the application language (Settings → General).
+ */
 export const LANGUAGES = [
-  { code: 'en', label: 'English' },
-  { code: 'fa', label: 'Persian' },
-  { code: 'ar', label: 'Arabic' },
-  { code: 'tr', label: 'Turkish' },
-  { code: 'ja', label: 'Japanese' },
-  { code: 'ko', label: 'Korean' },
-  { code: 'zh', label: 'Chinese (Simplified)' },
-  { code: 'es', label: 'Spanish' },
-  { code: 'fr', label: 'French' },
-  { code: 'de', label: 'German' },
-  { code: 'ru', label: 'Russian' },
-  { code: 'pt', label: 'Portuguese' },
-  { code: 'it', label: 'Italian' }
+  { code: 'en', label: 'English', direction: 'ltr' },
+  { code: 'fa', label: 'Persian', direction: 'rtl' },
+  { code: 'ar', label: 'Arabic', direction: 'rtl' },
+  { code: 'tr', label: 'Turkish', direction: 'ltr' },
+  { code: 'ja', label: 'Japanese', direction: 'ltr' },
+  { code: 'ko', label: 'Korean', direction: 'ltr' },
+  { code: 'zh', label: 'Chinese (Simplified)', direction: 'ltr' },
+  { code: 'es', label: 'Spanish', direction: 'ltr' },
+  { code: 'fr', label: 'French', direction: 'ltr' },
+  { code: 'de', label: 'German', direction: 'ltr' },
+  { code: 'ru', label: 'Russian', direction: 'ltr' },
+  { code: 'pt', label: 'Portuguese', direction: 'ltr' },
+  { code: 'it', label: 'Italian', direction: 'ltr' }
 ];
 
 /** Target languages with local demo translation fixtures available. */
@@ -39,6 +46,13 @@ export function languageLabel(code) {
   if (code === 'auto') return 'Auto-detect';
   const found = LANGUAGES.find((language) => language.code === code);
   return found ? found.label : code;
+}
+
+/** Writing direction of a language, for `dir` on individual text blocks. */
+export function languageDirection(code) {
+  if (!code) return 'ltr';
+  const found = LANGUAGES.find((language) => language.code === code);
+  return found && found.direction === 'rtl' ? 'rtl' : 'ltr';
 }
 
 export function platformLabel(id) {
@@ -109,8 +123,12 @@ export const SPOILER_LEVELS = [
 ];
 
 /**
- * Supported game profiles. These are reference profiles only: no game exposes an
- * API to this product, so the app cannot read saves, quests or inventories.
+ * Game catalog.
+ *
+ * To add a game, add ONE entry to this array: `id` (unique), `title`, `platforms`
+ * (ids from PLATFORMS), optional `version` and `profile`. Nothing else in the UI
+ * needs to change — selection, search, duplicate prevention, platform options and
+ * session labels all read from this catalog.
  */
 export const SUPPORTED_GAMES = [
   {
@@ -196,6 +214,69 @@ export const SUPPORTED_GAMES = [
 ];
 
 /**
+ * Normalized key used for duplicate prevention, independent of case and spacing.
+ */
+export function gameTitleKey(title) {
+  return String(title || '').trim().toLowerCase().replace(/\s+/g, ' ');
+}
+
+export function findGameById(id) {
+  return SUPPORTED_GAMES.find((game) => game.id === id) || null;
+}
+
+export function findGameByTitle(title) {
+  const key = gameTitleKey(title);
+  return SUPPORTED_GAMES.find((game) => gameTitleKey(game.title) === key) || null;
+}
+
+/**
+ * Shape a manually entered game exactly like a catalog entry, so the rest of the
+ * UI never has to know whether a game came from the catalog or was typed in.
+ */
+export function normalizeGame(entry) {
+  const platforms =
+    Array.isArray(entry.platforms) && entry.platforms.length
+      ? [...entry.platforms]
+      : entry.platform
+        ? [entry.platform]
+        : ['other'];
+  return {
+    id: entry.id,
+    title: String(entry.title || '').trim(),
+    platforms,
+    platform: entry.platform || platforms[0],
+    version: String(entry.version || '').trim(),
+    profile: entry.profile || 'Manual entry — reference notes only',
+    custom: entry.custom !== false
+  };
+}
+
+/**
+ * Catalog sanity check: unique ids, unique titles and at least one platform.
+ * Call it from the console when adding games (`gameCatalogIssues()`).
+ */
+export function gameCatalogIssues() {
+  const issues = [];
+  const ids = new Set();
+  const titles = new Set();
+  for (const game of SUPPORTED_GAMES) {
+    if (!game.id) issues.push(`${game.title}: missing id`);
+    else if (ids.has(game.id)) issues.push(`${game.id}: duplicate id`);
+    ids.add(game.id);
+
+    const key = gameTitleKey(game.title);
+    if (!key) issues.push(`${game.id}: missing title`);
+    if (titles.has(key)) issues.push(`${game.title}: duplicate title`);
+    titles.add(key);
+
+    if (!Array.isArray(game.platforms) || !game.platforms.length) {
+      issues.push(`${game.title}: no platform`);
+    }
+  }
+  return issues;
+}
+
+/**
  * Demo dialogue used by the in-app demo engine while translation runs.
  * Translations exist only for Persian; other targets intentionally have none so
  * the UI shows an honest "not available in demo mode" state.
@@ -245,6 +326,13 @@ export const DEMO_SCRIPT = [
     speaker: 'Mira',
     text: 'Then you make it open. That is what you do.',
     translations: { fa: 'پس آن را باز می‌کنی. کار تو همین است.' }
+  },
+  {
+    // Mixed direction and numbers on purpose: an LTR product name, Latin-style
+    // digits in both scripts, and a Persian sentence with punctuation around them.
+    speaker: 'Mira',
+    text: 'Vetra takes 45% less fire damage in phase 2.',
+    translations: { fa: '«Vetra» در فاز ۲، ۴۵٪ آسیب آتش کمتری می‌گیرد.' }
   }
 ];
 

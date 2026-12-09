@@ -49,7 +49,9 @@ import {
   FONT_SIZES,
   modeLabel,
   voiceLabel,
-  languageLabel
+  languageLabel,
+  languageDirection,
+  platformLabel
 } from '../data/catalog.js';
 
 const TOOLS = [
@@ -691,18 +693,27 @@ function coopContent(state, actions) {
 function continuityContent(state, actions) {
   const sessions = state.sessions;
   const last = state.resumeContext || sessions[0] || null;
+  const storedSegments =
+    last && Array.isArray(last.segments) ? last.segments.length : 0;
   return h(
     'div',
     {},
+    h('h4', {}, 'Recorded by this app'),
     definitionList([
       [
         'Previous session summary',
-        last ? `${last.gameTitle} · ${last.segmentCount} segments · ${new Date(last.startedAt).toLocaleString()}` : 'No session recorded yet.'
+        last
+          ? `${last.gameTitle} · ${last.segmentCount} segments · ${new Date(last.startedAt).toLocaleString()}`
+          : 'No session recorded yet.'
       ],
-      ['Last known progress', CONTINUITY.lastLocation],
-      ['Active mission', CONTINUITY.activeQuests.join(' · ')],
-      ['Important decisions', CONTINUITY.decisions.join(' · ')],
-      ['Unresolved clues', CONTINUITY.clues.join(' · ')]
+      [
+        'Dialogue stored for this resume',
+        last
+          ? storedSegments
+            ? `${storedSegments} dialogue segment(s)`
+            : 'None — recorded before dialogue snapshots'
+          : '—'
+      ]
     ]),
     last && last.summary ? bulletList(last.summary) : null,
     buttonRow([
@@ -730,7 +741,16 @@ function continuityContent(state, actions) {
           )
         )
       : emptyState('No sessions yet. Stop a translation to record one.'),
-    demoNote('Only what happened in this app is remembered. Save-game data is not available.')
+    h('h4', {}, 'Demo story context (not from your game)'),
+    definitionList([
+      ['Last known location', CONTINUITY.lastLocation],
+      ['Active mission', CONTINUITY.activeQuests.join(' · ')],
+      ['Important decisions', CONTINUITY.decisions.join(' · ')],
+      ['Unresolved clues', CONTINUITY.clues.join(' · ')]
+    ]),
+    demoNote(
+      'Story facts are local reference fixtures. Only what happened in this app is remembered; save-game data is not available.'
+    )
   );
 }
 
@@ -766,6 +786,13 @@ function livePanel(state, actions) {
   const running = state.engine.phase === 'running';
   const paused = state.engine.phase === 'paused';
   const active = running || paused;
+
+  // Per-text direction: the original follows its own language, the translation
+  // follows the target language, so Persian renders RTL inside an LTR shell.
+  const sourceLanguage =
+    current && current.sourceLanguage !== 'auto' ? current.sourceLanguage : 'en';
+  const sourceDir = languageDirection(sourceLanguage);
+  const targetDir = languageDirection(current ? current.targetLanguage : config.targetLanguage);
 
   const panel = h(
     'section',
@@ -806,15 +833,23 @@ function livePanel(state, actions) {
       h(
         'p',
         { class: 'muted' },
-        `Subtitle preview · ${positionLabel(config.subtitlePrefs.position)} · ${fontSizeLabel(config.subtitlePrefs.fontSize)}`
+        `Subtitle preview · ${positionLabel(config.subtitlePrefs.position)} · ${fontSizeLabel(config.subtitlePrefs.fontSize)} · Text direction: ${targetDir.toUpperCase()}`
       ),
       config.subtitlePrefs.showOriginal
-        ? h('p', {}, `[${current.sourceLanguage}] ${current.original}`)
+        ? h(
+            'p',
+            { class: 'bidi-text', dir: sourceDir, lang: sourceLanguage },
+            `[${current.sourceLanguage}] ${current.original}`
+          )
         : h('p', { class: 'muted' }, 'Original dialogue is hidden by your subtitle settings.'),
       config.subtitlePrefs.showTranslation
         ? h(
             'p',
-            {},
+            {
+              class: 'bidi-text',
+              dir: targetDir,
+              lang: current.targetLanguage
+            },
             current.translation ||
               'No demo translation for this target language. A translation backend is required.'
           )
@@ -833,23 +868,36 @@ function livePanel(state, actions) {
         badge(`Translation: ${current.translationStatus}`, current.translationStatus === 'demo' ? 'demo' : 'unsupported'),
         badge(`Audio: ${current.audioStatus}`, 'unsupported')
       ),
-      h('p', { class: 'live-current__original' }, current.original),
       h(
         'p',
-        { class: 'live-current__translation' },
+        { class: 'live-current__original bidi-text', dir: sourceDir, lang: sourceLanguage },
+        current.original
+      ),
+      h(
+        'p',
+        {
+          class: 'live-current__translation bidi-text',
+          dir: targetDir,
+          lang: current.targetLanguage
+        },
         current.translation || 'Translation unavailable in demo mode for this target language.'
       ),
       h(
         'div',
         { class: 'button-row' },
-        button({
-          label: running ? 'Pause translation' : 'Resume translation',
-          disabled: !active,
-          onClick: () => {
-            if (running) actions.pauseTranslation();
-            else actions.resumeTranslation();
-          }
-        }),
+        active
+          ? button({
+              label: running ? 'Pause translation' : 'Resume translation',
+              onClick: () => {
+                if (running) actions.pauseTranslation();
+                else actions.resumeTranslation();
+              }
+            })
+          : button({
+              label: 'Start translation',
+              variant: 'primary',
+              onClick: () => actions.startTranslation()
+            }),
         button({
           label: 'Stop translation',
           disabled: !active,
@@ -909,7 +957,9 @@ export function renderStudio(app) {
       'p',
       { class: 'muted' },
       state.activeGame
-        ? `${state.activeGame.title} · ${languageSummary(state.config)} · ${modeLabel(state.config.mode)}`
+        ? `${state.activeGame.title} · ${platformLabel(
+            state.activeGame.platform
+          )} · ${languageSummary(state.config)} · ${modeLabel(state.config.mode)}`
         : 'No active game.'
     ),
     statusIndicator({

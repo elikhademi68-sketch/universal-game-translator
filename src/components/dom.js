@@ -30,10 +30,32 @@ export function h(tag, props = {}, ...children) {
   return el;
 }
 
+/**
+ * Text children are wrapped in an inline `dir="auto"` span, so the text itself
+ * keeps its own reading direction (English copy keeps its punctuation at the end,
+ * Persian copy reads right-to-left) while the block around it keeps the shell
+ * direction for alignment, list markers and table cells.
+ */
+const NO_BIDI_WRAP_TAGS = new Set(['OPTION', 'OPTGROUP', 'SELECT', 'TEXTAREA', 'SCRIPT', 'STYLE']);
+
+function needsBidiSpan(parent) {
+  if (!parent || !parent.tagName) return false;
+  if (NO_BIDI_WRAP_TAGS.has(parent.tagName)) return false;
+  // An explicit direction belongs to the parent; never override it.
+  return !parent.hasAttribute('dir');
+}
+
 export function appendAll(parent, children) {
+  const wrap = needsBidiSpan(parent);
   for (const child of children.flat(Infinity)) {
     if (child === null || child === undefined || child === false || child === '') continue;
-    parent.appendChild(child instanceof Node ? child : document.createTextNode(String(child)));
+    if (child instanceof Node) {
+      parent.appendChild(child);
+    } else if (wrap) {
+      parent.appendChild(h('span', { class: 'bidi-text', dir: 'auto' }, String(child)));
+    } else {
+      parent.appendChild(document.createTextNode(String(child)));
+    }
   }
   return parent;
 }

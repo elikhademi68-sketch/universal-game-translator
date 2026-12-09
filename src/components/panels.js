@@ -1,7 +1,7 @@
 /** Reusable panels: status, AI responses, dialogue, uploads, dialogs, notices. */
 import { h, badge, sourceBadge, emptyState, definitionList, appendAll } from './dom.js';
 import { button, buttonRow } from './formControls.js';
-import { modeLabel, languageLabel } from '../data/catalog.js';
+import { modeLabel, languageLabel, languageDirection, platformLabel } from '../data/catalog.js';
 
 export const STATUS_KINDS = {
   Ready: 'ready',
@@ -72,6 +72,8 @@ export function aiResponse({ title, source = 'demo', body, items, footer, tone }
 export function dialogueSegment({ segment, correction, actions }) {
   const editing = correction && correction.segmentId === segment.id;
   const wrapper = h('li', { class: 'dialogue-segment' });
+  const sourceDir = languageDirection(segment.sourceLanguage);
+  const targetDir = languageDirection(segment.targetLanguage);
 
   wrapper.appendChild(
     h(
@@ -87,11 +89,21 @@ export function dialogueSegment({ segment, correction, actions }) {
     )
   );
 
-  wrapper.appendChild(h('p', { class: 'dialogue-segment__original' }, segment.original));
   wrapper.appendChild(
     h(
       'p',
-      { class: 'dialogue-segment__translation' },
+      { class: 'dialogue-segment__original bidi-text', dir: sourceDir, lang: segment.sourceLanguage },
+      segment.original
+    )
+  );
+  wrapper.appendChild(
+    h(
+      'p',
+      {
+        class: 'dialogue-segment__translation bidi-text',
+        dir: targetDir,
+        lang: segment.targetLanguage
+      },
       segment.translation || 'Translation unavailable in demo mode for this target language.'
     )
   );
@@ -109,7 +121,12 @@ export function dialogueSegment({ segment, correction, actions }) {
 
   if (actions) {
     if (editing) {
-      const area = h('textarea', { id: `correction-${segment.id}`, rows: 2 });
+      const area = h('textarea', {
+        id: `correction-${segment.id}`,
+        rows: 2,
+        dir: 'auto',
+        lang: segment.targetLanguage
+      });
       area.value = correction.text;
       area.addEventListener('input', (event) =>
         actions.setCorrectionText(event.target.value)
@@ -218,12 +235,20 @@ export function sessionSummary({ session, actions }) {
         `${session.sourceLanguage === 'auto' ? 'Auto-detect' : languageLabel(session.sourceLanguage)} → ${languageLabel(session.targetLanguage)}`
       ],
       ['Mode', modeLabel(session.mode)],
+      ['Platform', session.platform ? platformLabel(session.platform) : 'Not recorded'],
       ['Dialogue segments', String(session.segmentCount)],
       ['Recorded length', formatDuration(session.durationSeconds)]
     ]),
     session.summary && session.summary.length
       ? h('ul', { class: 'bullet-list' }, session.summary.map((line) => h('li', {}, line)))
       : null,
+    session.segments && session.segments.length
+      ? null
+      : h(
+          'p',
+          { class: 'hint' },
+          'This session stored no dialogue snapshots, so resuming it shows an empty dialogue panel.'
+        ),
     h(
       'p',
       { class: 'hint' },

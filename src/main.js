@@ -1,5 +1,5 @@
 /** App bootstrap: hash routing and re-rendering on every state change. */
-import { actions, getState, subscribe } from './state.js';
+import { actions, getState, subscribe, syncDocumentLanguage } from './state.js';
 import { renderHome } from './views/home.js';
 import { renderStudio } from './views/studio.js';
 import { renderSettings } from './views/settings.js';
@@ -100,6 +100,7 @@ window.addEventListener('hashchange', () => {
 });
 
 subscribe(paint);
+syncDocumentLanguage();
 
 const initialRoute = routeFromHash(window.location.hash);
 if (!window.location.hash) window.location.hash = `#/${initialRoute}`;

@@ -10,10 +10,16 @@ import {
   DEFAULT_CONFIG,
   SEED_DICTIONARY,
   SUPPORTED_GAMES,
+  PLATFORMS,
   DEMO_SCRIPT,
   DEMO_FIXTURE_TARGETS,
   languageLabel,
-  modeLabel
+  languageDirection,
+  modeLabel,
+  findGameByTitle,
+  findGameById,
+  gameTitleKey,
+  normalizeGame
 } from './data/catalog.js';
 import { askAI, brainSearch, companionReply, aiServiceResult } from './services/aiService.js';
 
@@ -120,7 +126,7 @@ function freshSessions() {
 const state = {
   route: 'home',
 
-  activeGame: storedGameState.activeGame || null,
+  activeGame: normalizeActiveGame(storedGameState.activeGame),
   customGames: Array.isArray(storedGames) ? storedGames : [],
   recentGames: Array.isArray(storedGameState.recentGames) ? storedGameState.recentGames : [],
   gameQuery: '',
@@ -185,6 +191,23 @@ export function subscribe(listener) {
 
 export function emit() {
   for (const listener of listeners) listener(state);
+}
+
+/**
+ * Applies the application language to the document: `lang` plus the layout
+ * direction. Persian and Arabic switch the shell to RTL; everything else is LTR.
+ */
+export function applyDocumentLanguage(code) {
+  if (typeof document === 'undefined') return;
+  const direction = languageDirection(code);
+  const root = document.documentElement;
+  root.setAttribute('lang', code);
+  root.setAttribute('dir', direction);
+  root.dataset.direction = direction;
+}
+
+export function syncDocumentLanguage() {
+  applyDocumentLanguage(state.settings.general.appLanguage);
 }
 
 /* ------------------------------------------------------------------ */
@@ -272,8 +295,22 @@ function persistGameState() {
   });
 }
 
+/** A game always carries a platform list and one selected platform. */
+function normalizeActiveGame(game) {
+  if (!game) return null;
+  const platforms =
+    Array.isArray(game.platforms) && game.platforms.length
+      ? [...game.platforms]
+      : [game.platform || 'pc'];
+  return {
+    ...game,
+    platforms,
+    platform: platforms.includes(game.platform) ? game.platform : platforms[0]
+  };
+}
+
 function findGame(id) {
-  return [...SUPPORTED_GAMES, ...state.customGames].find((game) => game.id === id) || null;
+  return findGameById(id) || state.customGames.find((game) => game.id === id) || null;
 }
 
 function buildSessionSummary({ gameTitle, targetLanguage, mode, segmentCount }) {
@@ -356,11 +393,53 @@ export const actions = {
   },
 
   selectGame(game) {
-    state.activeGame = clone(game);
-    rememberGame(game);
+    const platforms =
+      Array.isArray(game.platforms) && game.platforms.length
+        ? [...game.platforms]
+        : [game.platform || state.settings.general.defaultPlatform];
+    state.activeGame = {
+      ...clone(game),
+      platforms,
+      platform: platforms.includes(game.platform) ? game.platform : platforms[0]
+    };
+    rememberGame(state.activeGame);
     persistGameState();
     state.notice = { kind: 'info', text: `Active game: ${game.title}.` };
     emit();
+  },
+
+  /** Journey step: the player picks which platform they play this game on. */
+  setGamePlatform(platformId) {
+    if (!state.activeGame) {
+      state.notice = { kind: 'error', text: 'Select a game before choosing its platform.' };
+      emit();
+      return { ok: false };
+    }
+    // Catalog games are limited to the platforms in their profile; a manual game
+    // has no profile, so the platform the player picks becomes part of its context.
+    const allowed = state.activeGame.custom
+      ? PLATFORMS.map((platform) => platform.id)
+      : state.activeGame.platforms || [];
+    if (allowed.length && !allowed.includes(platformId)) {
+      state.notice = {
+        kind: 'error',
+        text: 'That platform is not part of this game profile.'
+      };
+      emit();
+      return { ok: false };
+    }
+    const platforms = state.activeGame.custom
+      ? Array.from(new Set([platformId, ...(state.activeGame.platforms || [])]))
+      : state.activeGame.platforms;
+    state.activeGame = { ...state.activeGame, platforms, platform: platformId };
+    state.recentGames = state.recentGames.map((game) =>
+      game.id === state.activeGame.id
+        ? { ...game, platforms, platform: platformId }
+        : game
+    );
+    persistGameState();
+    emit();
+    return { ok: true };
   },
 
   setManualField(field, value) {
@@ -382,24 +461,24 @@ export const actions = {
       emit();
       return { ok: false };
     }
-    const duplicate = [...state.customGames, ...SUPPORTED_GAMES].some(
-      (game) => game.title.trim().toLowerCase() === title.toLowerCase()
-    );
+    const duplicate =
+      Boolean(findGameByTitle(title)) ||
+      state.customGames.some(
+        (game) => gameTitleKey(game.title) === gameTitleKey(title)
+      );
     if (duplicate) {
       draft.error = 'That game is already in the list.';
       emit();
       return { ok: false };
     }
 
-    const game = {
+    const game = normalizeGame({
       id: `custom-${Date.now()}`,
       title,
       platform: draft.platform,
-      platforms: [draft.platform],
-      version: draft.version.trim(),
-      profile: 'Manual entry — reference notes only',
+      version: draft.version,
       custom: true
-    };
+    });
 
     state.customGames = [...state.customGames, game];
     writeJSON(STORAGE_KEYS.games, state.customGames);
@@ -858,6 +937,7 @@ export const actions = {
   setSettingsField(path, value) {
     if (!state.settingsDraft) state.settingsDraft = clone(state.settings);
     setPath(state.settingsDraft, path, value);
+    if (path === 'general.appLanguage') applyDocumentLanguage(value);
     state.settingsErrors = validateSettings(state.settingsDraft);
     emit();
   },
@@ -903,6 +983,7 @@ export const actions = {
 
     state.settings = clone(draft);
     state.settingsDraft = null;
+    syncDocumentLanguage();
     writeJSON(STORAGE_KEYS.settings, state.settings);
     writeJSON(STORAGE_KEYS.config, state.config);
     state.notice = {
@@ -918,6 +999,7 @@ export const actions = {
   cancelSettings() {
     state.settingsDraft = null;
     state.settingsErrors = {};
+    syncDocumentLanguage();
     emit();
     return { ok: true };
   },
@@ -925,6 +1007,7 @@ export const actions = {
   resetSettings() {
     state.settingsDraft = clone(DEFAULT_SETTINGS);
     state.settingsErrors = {};
+    applyDocumentLanguage(state.settingsDraft.general.appLanguage);
     state.notice = {
       kind: 'info',
       text: 'Draft reset to defaults. Save to apply it.'
@@ -955,19 +1038,25 @@ export const actions = {
     state.resumeContext = session;
     const game = findGame(session.gameId);
     if (game) {
-      state.activeGame = clone(game);
+      state.activeGame = normalizeActiveGame({
+        ...clone(game),
+        platform: session.platform || game.platform
+      });
       persistGameState();
     }
+    const storedSegments = Array.isArray(session.segments) ? session.segments : [];
     state.engine = {
       phase: 'stopped',
       startedAt: null,
-      segments: Array.isArray(session.segments) ? session.segments.map((segment) => ({ ...segment })) : [],
+      segments: storedSegments.map((segment) => ({ ...segment })),
       error: null
     };
     state.correction = null;
     state.notice = {
       kind: 'info',
-      text: `Resumed context from ${new Date(session.startedAt).toLocaleString()}. Translation is not running.`
+      text: storedSegments.length
+        ? `Resumed context from ${new Date(session.startedAt).toLocaleString()}. ${storedSegments.length} stored dialogue segment(s) restored; translation is not running.`
+        : `Resumed context from ${new Date(session.startedAt).toLocaleString()}. This session stored no dialogue segments (it was recorded before dialogue snapshots), so the panel stays empty until you start again.`
     };
     emit();
     return { ok: true };

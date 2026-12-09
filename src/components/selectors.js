@@ -41,6 +41,12 @@ export function platformSelector({
   });
 }
 
+/**
+ * Language selector.
+ *
+ * UI-supported languages are grouped apart from the languages a future backend
+ * would have to provide: Persian is the only language with local demo fixtures.
+ */
 export function languageSelector({
   id,
   label,
@@ -52,14 +58,29 @@ export function languageSelector({
   hint,
   disabled = false
 }) {
-  const options = LANGUAGES.map((language) => ({
-    value: language.code,
-    label:
-      DEMO_FIXTURE_TARGETS.includes(language.code)
-        ? `${language.label} (demo fixtures)`
-        : language.label
-  }));
-  if (allowAuto) options.unshift({ value: 'auto', label: 'Auto-detect' });
+  const demo = LANGUAGES.filter((language) =>
+    DEMO_FIXTURE_TARGETS.includes(language.code)
+  );
+  const other = LANGUAGES.filter(
+    (language) => !DEMO_FIXTURE_TARGETS.includes(language.code)
+  );
+
+  const options = [];
+  if (allowAuto) {
+    options.push({ value: 'auto', label: 'Auto-detect (demo dialogue is English)' });
+  }
+  options.push({
+    group: 'Demo translations available now',
+    items: demo.map((language) => ({
+      value: language.code,
+      label: `${language.label} — local demo fixtures`
+    }))
+  });
+  options.push({
+    group: 'Selectable — needs a translation backend',
+    items: other.map((language) => ({ value: language.code, label: language.label }))
+  });
+
   return selectField({
     id,
     label,
@@ -67,12 +88,48 @@ export function languageSelector({
     onChange,
     required,
     error,
-    hint,
     disabled,
+    hint:
+      hint ||
+      'Only Persian has local demo subtitles. Every other language is selectable in the UI but needs a translation backend.',
     options
   });
 }
 
+/** Platform choice for the active game, limited to the game profile's platforms. */
+export function gamePlatformSelector({
+  game,
+  platforms,
+  value,
+  onChange,
+  error,
+  hint,
+  disabled = false
+}) {
+  // A manually entered game has no profile to restrict it, so every platform the
+  // product offers stays available for it.
+  const allowed =
+    game && game.custom ? null : Array.isArray(platforms) && platforms.length ? platforms : null;
+  const options = PLATFORMS.filter(
+    (platform) => !allowed || allowed.includes(platform.id)
+  ).map((platform) => ({ value: platform.id, label: platform.label }));
+
+  return selectField({
+    id: 'active-game-platform',
+    label: 'Platform for this game',
+    value,
+    options,
+    disabled: !game || disabled,
+    error,
+    onChange,
+    hint: game
+      ? hint ||
+        (game.custom
+          ? 'You play this game on the platform you pick here. It is stored with the game context.'
+          : 'Stored with the game context and written into session summaries.')
+      : 'Select a game first.'
+  });
+}
 export function modeSelector({ value, onChange }) {
   return radioGroup({
     id: 'translation-mode',
@@ -289,6 +346,11 @@ export function activeGameSummary(game, onOpenSelector) {
       { class: 'active-game__meta' },
       h('strong', {}, game.title),
       h('span', { class: 'muted' }, gameMeta(game)),
+      h(
+        'span',
+        { class: 'muted' },
+        `Selected platform: ${platformLabel(game.platform || (game.platforms || [])[0])}`
+      ),
       h(
         'span',
         { class: 'muted' },

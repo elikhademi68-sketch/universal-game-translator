@@ -34,6 +34,7 @@ export function textField({
     disabled,
     required,
     autocomplete,
+    dir: 'auto',
     'aria-invalid': error ? 'true' : null
   });
   if (onInput) control.addEventListener('input', (event) => onInput(event.target.value, event));
@@ -59,6 +60,7 @@ export function textareaField({
     placeholder,
     disabled,
     required,
+    dir: 'auto',
     'aria-invalid': error ? 'true' : null
   });
   control.value = value;
@@ -85,15 +87,28 @@ export function selectField({
     'aria-invalid': error ? 'true' : null
   });
   if (placeholder) select.appendChild(h('option', { value: '' }, placeholder));
-  for (const option of options) {
-    select.appendChild(
-      h(
-        'option',
-        { value: String(option.value), selected: String(option.value) === String(value) },
-        option.label
-      )
+
+  const optionElement = (option) =>
+    h(
+      'option',
+      {
+        value: String(option.value),
+        selected: String(option.value) === String(value),
+        disabled: option.disabled || null
+      },
+      option.label
     );
+
+  for (const option of options) {
+    if (option.group) {
+      const group = h('optgroup', { label: option.group });
+      for (const item of option.items) group.appendChild(optionElement(item));
+      select.appendChild(group);
+    } else {
+      select.appendChild(optionElement(option));
+    }
   }
+
   if (value !== undefined && value !== null) select.value = String(value);
   if (onChange) select.addEventListener('change', (event) => onChange(event.target.value, event));
   return field({ id, label, hint, error, required, control: select });

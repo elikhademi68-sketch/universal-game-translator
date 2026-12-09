@@ -31,7 +31,8 @@ const STORAGE_KEYS = {
   games: 'ugt.games.v1',
   dictionary: 'ugt.dictionary.v1',
   gameState: 'ugt.game-state.v1',
-  relay: 'ugt.relay.v1'
+  relay: 'ugt.relay.v1',
+  overlay: 'ugt.overlay-display.v1'
 };
 
 function readJSON(key, fallback) {
@@ -116,6 +117,7 @@ const storedGames = readJSON(STORAGE_KEYS.games, []);
 const storedSessions = readJSON(STORAGE_KEYS.sessions, []);
 const storedDictionary = readJSON(STORAGE_KEYS.dictionary, null);
 const storedRelay = readJSON(STORAGE_KEYS.relay, null);
+const storedOverlay = readJSON(STORAGE_KEYS.overlay, null);
 
 function freshSessions() {
   const sessions = Array.isArray(storedSessions) ? storedSessions : [];
@@ -204,6 +206,26 @@ const state = {
     draft: { name: '', role: 'monitor', error: null },
     error: null,
     status: 'Unsupported'
+  },
+
+  /**
+   * Full-screen subtitle display: the translation shown directly over the app,
+   * like a subtitle overlay. It covers the app window only — a browser page can
+   * never cover another application.
+   */
+  overlay: {
+    open: false,
+    scale: storedOverlay && Number.isFinite(storedOverlay.scale) ? storedOverlay.scale : 100,
+    background:
+      storedOverlay && Number.isFinite(storedOverlay.background)
+        ? storedOverlay.background
+        : 45,
+    showOriginal:
+      storedOverlay && typeof storedOverlay.showOriginal === 'boolean'
+        ? storedOverlay.showOriginal
+        : true,
+    controlsVisible: true,
+    error: null
   },
 
   notice: null
@@ -335,6 +357,15 @@ function persistRelay() {
     mirrorTv: state.relay.mirrorTv,
     mirrorPhone: state.relay.mirrorPhone,
     devices: state.relay.devices
+  });
+}
+
+/** Full-screen subtitle display preferences. */
+function persistOverlayDisplay() {
+  writeJSON(STORAGE_KEYS.overlay, {
+    scale: state.overlay.scale,
+    background: state.overlay.background,
+    showOriginal: state.overlay.showOriginal
   });
 }
 
@@ -987,6 +1018,67 @@ export const actions = {
     };
     emit();
     return { ok: false };
+  },
+
+  /* Full-screen subtitle display ------------------------------------ */
+
+  /**
+   * The translation shown directly over the app window. A browser page cannot
+   * cover another application, so this fills the app (and the screen when the
+   * browser grants fullscreen) instead of drawing over a console game.
+   */
+  openOverlayDisplay() {
+    state.overlay.open = true;
+    // Opens as a clean subtitle display; the controls stay behind one button, so
+    // the cue always has the full height.
+    state.overlay.controlsVisible = false;
+    state.overlay.error = null;
+    if (typeof document !== 'undefined') {
+      const root = document.documentElement;
+      if (typeof root.requestFullscreen === 'function') {
+        const request = root.requestFullscreen();
+        if (request && typeof request.catch === 'function') {
+          request.catch(() => {
+            // Reported inside the display itself, not as a page notice that would
+            // sit behind it.
+            state.overlay.error =
+              'Fullscreen was refused by this browser. The subtitle display fills the app window instead.';
+            emit();
+          });
+        }
+      } else {
+        state.overlay.error =
+          'Fullscreen is not available in this browser. The subtitle display fills the app window instead.';
+      }
+    }
+    emit();
+    return { ok: true };
+  },
+
+  closeOverlayDisplay() {
+    state.overlay.open = false;
+    state.overlay.error = null;
+    if (
+      typeof document !== 'undefined' &&
+      document.fullscreenElement &&
+      typeof document.exitFullscreen === 'function'
+    ) {
+      const exit = document.exitFullscreen();
+      if (exit && typeof exit.catch === 'function') exit.catch(() => {});
+    }
+    emit();
+    return { ok: true };
+  },
+
+  setOverlayDisplayField(path, value) {
+    setPath(state.overlay, path, value);
+    persistOverlayDisplay();
+    emit();
+  },
+
+  toggleOverlayDisplayControls() {
+    state.overlay.controlsVisible = !state.overlay.controlsVisible;
+    emit();
   },
 
   /* Personal dictionary ------------------------------------------- */

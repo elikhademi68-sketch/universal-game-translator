@@ -42,9 +42,14 @@ export function createTranslationSettings({ state, actions, navigate }) {
       { class: 'muted' },
       state.activeGame
         ? `Active game: ${state.activeGame.title}`
-        : 'No game selected yet — game selection is required.',
-      ' · ',
-      `Languages: ${config.sourceLanguage === 'auto' ? 'Auto-detect' : languageLabel(config.sourceLanguage)} → ${languageLabel(config.targetLanguage)}`
+        : 'No game selected yet — game selection is required.'
+    ),
+    h(
+      'p',
+      { class: 'muted' },
+      `Languages: ${
+        config.sourceLanguage === 'auto' ? 'Auto-detect' : languageLabel(config.sourceLanguage)
+      } → ${languageLabel(config.targetLanguage)}`
     ),
     fieldset(
       'Languages',

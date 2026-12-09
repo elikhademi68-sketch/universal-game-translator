@@ -717,6 +717,156 @@ main {
   gap: 4px;
 }
 
+/*
+ * Full-screen subtitle display: functional presentation only. Text size,
+ * background darkness and position come from the user's preferences.
+ */
+
+/*
+ * While the subtitle display is open it replaces the app screen: the page behind is
+ * hidden instead of showing through the cue, so nothing collides with the text.
+ */
+body.overlay-display-open {
+  overflow: hidden;
+}
+
+body.overlay-display-open .app {
+  visibility: hidden;
+}
+
+#subtitle-overlay-root[hidden] {
+  display: none;
+}
+
+.overlay-display {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  flex-direction: column;
+  /* A definite height lets the stage shrink and scroll instead of pushing the
+     control bar off-screen when the cue is large. */
+  height: 100vh;
+  min-height: 0;
+  max-height: 100vh;
+  padding: 16px;
+  gap: 12px;
+  color: #fff;
+}
+
+/* The cue stage fills the space above the controls and places the cue itself. */
+.overlay-display__stage {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  padding-block: 8px;
+}
+
+.overlay-display__card {
+  width: 100%;
+  max-width: 1100px;
+  margin-inline: auto;
+  padding: 12px;
+  overflow-wrap: anywhere;
+  background: rgba(0, 0, 0, 0.6);
+  text-align: center;
+}
+
+/*
+ * Auto margins rather than justify-content: when the cue is taller than the
+ * stage it can still scroll, so nothing is clipped at the top edge.
+ */
+.overlay-display--top .overlay-display__card {
+  margin-block-end: auto;
+}
+
+.overlay-display--middle .overlay-display__card {
+  margin-block: auto;
+}
+
+.overlay-display--bottom .overlay-display__card {
+  margin-block-start: auto;
+}
+
+.overlay-display__meta {
+  font-size: 0.6em;
+  opacity: 0.8;
+}
+
+.overlay-display__speaker {
+  font-size: 0.7em;
+  font-weight: 600;
+}
+
+.overlay-display__original {
+  font-size: 1em;
+  opacity: 0.85;
+}
+
+.overlay-display__translation {
+  font-size: 1.5em;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.overlay-display__empty {
+  font-size: 1em;
+}
+
+.overlay-display__controls,
+.overlay-display__handles {
+  width: 100%;
+  max-width: 1100px;
+  margin-inline: auto;
+  margin-block-start: auto;
+  padding: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  background: rgba(0, 0, 0, 0.9);
+  color: #fff;
+}
+
+/* The cue always keeps most of the height; the bar stays compact and scrolls. */
+.overlay-display__controls {
+  max-height: 45vh;
+  overflow-y: auto;
+}
+
+.overlay-display__controls .field > label,
+.overlay-display__controls .field-label,
+.overlay-display__controls .hint {
+  color: #fff;
+}
+
+/* Native controls keep dark text on white: the bar is dark. */
+.overlay-display__controls select,
+.overlay-display__controls input {
+  color: #111;
+  background: #fff;
+}
+
+.overlay-display__error {
+  font-size: 0.85em;
+  margin: 0 0 8px;
+}
+
+.overlay-display__title {
+  font-weight: 600;
+  margin: 0 0 8px;
+}
+
+.overlay-display__note {
+  font-size: 0.8em;
+  opacity: 0.85;
+  margin: 8px 0 0;
+}
+
+.overlay-display__handles {
+  display: flex;
+  justify-content: flex-end;
+}
+
 /* Responsive ------------------------------------------------------ */
 
 @media (max-width: 900px) {

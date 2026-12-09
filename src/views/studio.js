@@ -1111,6 +1111,10 @@ export function renderStudio(app) {
       { class: 'button-row' },
       button({ label: 'Back to Home', onClick: () => navigate('home') }),
       button({
+        label: 'Full-screen subtitles',
+        onClick: () => actions.openOverlayDisplay()
+      }),
+      button({
         label: phase === 'running' ? 'Pause' : 'Resume',
         disabled: !active,
         onClick: () => {

@@ -5,6 +5,7 @@ import { renderStudio } from './views/studio.js';
 import { renderSettings } from './views/settings.js';
 import { clear } from './components/dom.js';
 import { closeActiveDialog } from './components/panels.js';
+import { renderSubtitleOverlay } from './components/subtitleOverlay.js';
 
 const VIEWS = {
   home: { containerId: 'view-home', render: renderHome },
@@ -92,8 +93,18 @@ function paint() {
   }
 
   updateNavigation(route);
+  // The subtitle display replaces the app screen while it is open.
+  document.body.classList.toggle('overlay-display-open', getState().overlay.open);
+  renderSubtitleOverlay(state, actions);
   restoreFocus(focus);
 }
+
+// Escape leaves the full-screen subtitle display without leaving Live Studio.
+document.addEventListener('keydown', (event) => {
+  if (event.key === 'Escape' && getState().overlay.open) {
+    actions.closeOverlayDisplay();
+  }
+});
 
 window.addEventListener('hashchange', () => {
   actions.setRoute(routeFromHash(window.location.hash));

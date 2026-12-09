@@ -139,6 +139,30 @@ The UI supports the journey but cannot perform it in a browser:
   on a device with access to the console audio (capture card / loopback), which is
   outside this web app.
 
+## Full-screen subtitle display
+
+Live Studio → **Full-screen subtitles** shows the translation directly, like a
+subtitle overlay app (Closesub style). It opens as subtitles only — speaker, original
+line and the translated line over a dimmed background — with a single "Show
+controls" pill; the controls (text size, background darkness, position, show
+original) open in a panel whose exit buttons sit at the top.
+
+`src/components/subtitleOverlay.js` renders it; `state.overlay` holds `scale`,
+`background`, `showOriginal` and `controlsVisible`, and size, background and "show
+original" are stored on the device. While it is open the app behind it is hidden
+(`body.overlay-display-open`), so page text never shows through the cue.
+
+What it can and cannot do:
+
+- It covers the **app window**, and asks for browser fullscreen when a user gesture
+  allows it (`actions.openOverlayDisplay`). If fullscreen is refused, the display
+  says so inside its own panel and still fills the app window.
+- A browser cannot draw over another application. Showing subtitles *on top of a
+  console or PC game* needs the desktop build's transparent always-on-top window, or
+  a TV / second screen fed by the local relay (see the section above).
+- The subtitles are the same **labelled demo fixtures** as the rest of the app: no
+  audio is captured and no translation service is connected.
+
 ## Integration boundaries (for a later AIGAMERIA connection)
 
 - **Game context** — `state.activeGame` (`{id, title, platforms, platform, version}`); set by `actions.selectGame` and `actions.setGamePlatform`.

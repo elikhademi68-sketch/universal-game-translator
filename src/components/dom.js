@@ -47,8 +47,20 @@ function needsBidiSpan(parent) {
 
 export function appendAll(parent, children) {
   const wrap = needsBidiSpan(parent);
+  // Consecutive strings are merged first, so a sentence built from several parts
+  // ("A" + " · " + "B") keeps its order instead of becoming separate runs that
+  // an RTL container lays out right-to-left.
+  const grouped = [];
   for (const child of children.flat(Infinity)) {
     if (child === null || child === undefined || child === false || child === '') continue;
+    const last = grouped[grouped.length - 1];
+    if (typeof child !== 'object' && typeof last !== 'object' && last !== undefined) {
+      grouped[grouped.length - 1] = String(last) + String(child);
+    } else {
+      grouped.push(child);
+    }
+  }
+  for (const child of grouped) {
     if (child instanceof Node) {
       parent.appendChild(child);
     } else if (wrap) {

@@ -257,7 +257,7 @@ export function renderSettings(app) {
       id: 'settings-overlay-enabled',
       label: 'Enable subtitle overlay',
       checked: draft.overlay.enabled,
-      hint: 'The overlay window is not implemented in this web build. The preference is stored for the desktop app.',
+      hint: 'The desktop overlay window is not implemented in this web build. Live Studio → "Full-screen subtitles" shows the same subtitles over the app; the preference is stored for the desktop app.',
       onChange: set('overlay.enabled')
     }),
     selectField({

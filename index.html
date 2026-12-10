@@ -3,32 +3,68 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Universal Game Translator</title>
-    <meta
-      name="description"
-      content="Universal Game Translator — game selection, live translated subtitles and AI game intelligence."
-    />
-    <link rel="stylesheet" href="styles.css?v=2" />
-  </head>
+    <title>petrosub</title>
+    <meta name="description" content="petrosub: live game translation command deck." />
+    <meta name="theme-color" content="#050b18" />
+    <link rel="manifest" href="manifest.webmanifest" />
+    <link rel="stylesheet" href="styles.css" />
+      <link rel="icon" type="image/png" href="favicon.png">
+    <link rel="apple-touch-icon" href="apple-touch-icon.png">
+</head>
   <body>
-    <a class="skip-link" href="#main">Skip to content</a>
-    <div class="app">
-      <nav class="primary-nav" aria-label="Primary">
-        <p class="primary-nav__brand">Universal Game Translator</p>
-        <ul>
-          <li><a href="#/home" data-route="home">Home</a></li>
-          <li><a href="#/studio" data-route="studio">Live Studio</a></li>
-          <li><a href="#/settings" data-route="settings">Settings</a></li>
-        </ul>
-      </nav>
-      <main id="main" tabindex="-1">
-        <section id="view-home" aria-label="Home" hidden></section>
-        <section id="view-studio" aria-label="Live Studio" hidden></section>
-        <section id="view-settings" aria-label="Settings" hidden></section>
+    <canvas id="field" aria-hidden="true"></canvas>
+
+    <div class="stage">
+      <header class="top">
+        <p class="brand">petrosub</p>
+        <button type="button" id="lang" class="glass-btn small"></button>
+      </header>
+
+      <main class="hub">
+        <p id="hub-status" class="status" aria-live="polite"></p>
+
+        <div class="hub__actions">
+          <button type="button" id="open-setup" class="glass-btn wide" data-logo="setup">
+            <span class="label" data-i18n="openSetup"></span>
+          </button>
+          <button type="button" id="start-live" class="glass-btn wide primary" data-logo="live">
+            <span class="label"></span>
+          </button>
+        </div>
+
+        <p id="hub-hint" class="hint" aria-live="polite"></p>
+
+        <section id="translator" class="translator" hidden>
+          <div class="field">
+            <label for="tr-input" data-i18n="trLabel"></label>
+            <textarea id="tr-input" rows="2" dir="auto"></textarea>
+          </div>
+          <div class="row">
+            <button type="button" id="tr-run" class="glass-btn small" data-i18n="trRun"></button>
+            <button type="button" id="tr-speak" class="glass-btn small" data-i18n="trSpeak" hidden></button>
+          </div>
+          <p id="tr-result" class="sub-line" lang="fa" dir="rtl" aria-live="polite" hidden></p>
+          <p id="tr-via" class="note" aria-live="polite" hidden></p>
+          <p id="tr-note" class="note" role="status"></p>
+        </section>
       </main>
     </div>
-    <div id="dialog-root"></div>
-    <div id="subtitle-overlay-root" hidden></div>
+
+    <dialog id="wizard" class="sheet" aria-labelledby="wizard-title">
+      <div class="sheet__head">
+        <div>
+          <p id="wizard-step" class="step-label"></p>
+          <h2 id="wizard-title"></h2>
+        </div>
+        <button type="button" id="wizard-close" class="glass-btn small" data-i18n="close"></button>
+      </div>
+      <div id="wizard-body" class="sheet__body"></div>
+      <div class="sheet__foot">
+        <button type="button" id="wizard-back" class="glass-btn" data-i18n="back"></button>
+        <button type="button" id="wizard-next" class="glass-btn primary"></button>
+      </div>
+    </dialog>
+
     <script type="module" src="src/main.js"></script>
   </body>
 </html>

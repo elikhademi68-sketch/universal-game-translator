@@ -51,9 +51,9 @@ source. If none answers, the note says so instead of inventing a translation.
   `{ text, language: 'fa' }`. Leave it empty to use a Persian voice installed on
   the device. Nothing is sent anywhere when the field is empty.
 
-## Android and Android TV
+## Android, Android TV and iOS
 
-Two builds from one source: the same `index.html`, `styles.css` and `src/` files.
+Three builds from one source: the same `index.html`, `styles.css` and `src/` files.
 
 1. **Installable web app (PWA, Android phones and tablets)** — open the site in
    Chrome, menu → **Add to Home screen / Install app**. It uses
@@ -64,6 +64,19 @@ Two builds from one source: the same `index.html`, `styles.css` and `src/` files
    WebView wrapper in `android/`; the same icons, banner and D-pad support. Build
    it in **GitHub → Actions → "Android APK" → the newest run → Artifacts →
    `petrosub-android-debug`**.
+3. **iOS app (SwiftUI)** — `ios/petrosub.xcodeproj` wraps the same web UI in a
+   `WKWebView`, served from `petrosub://localhost` so `localStorage` keeps the
+   setup between launches, with the web files copied into the app at build time.
+   Build it for a simulator in **Actions → "iOS app" → the newest run → Artifacts →
+   `petrosub-ios-simulator`**, or open the project in Xcode:
+
+   ```
+   open ios/petrosub.xcodeproj
+   ```
+
+   Pick your team under **Signing & Capabilities** (bundle id `app.petrosub`) and run
+   on a connected iPhone or iPad. Requires iOS 16 or newer. The page keeps clear of
+   the notch and home indicator (`viewport-fit=cover` plus safe-area padding).
 
 Installing the APK:
 
@@ -79,11 +92,12 @@ Installing the APK:
 - The APK loads the web app from `https://appassets.androidplatform.net/assets/www/`
   (a WebView asset origin, so `localStorage` and the service worker work) and
   allows plain `http` to servers on your own network, such as a LibreTranslate or
-  Piper address from Live controls.
+  Piper address from Live controls. The iOS app allows the same plain `http`
+  addresses through App Transport Security.
 
-What the Android builds do not add: console audio capture, screen capture, PSN
-sign-in, a relay server or a PWA install path on TV. Those stay as described
-above and the app says so in its own UI.
+What the mobile builds do not add: console audio capture, screen capture, PSN
+sign-in, a relay server. Those stay as described above and the app says so in its
+own UI.
 
 ## Notes
 

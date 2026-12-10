@@ -1,0 +1,38 @@
+name: iOS app
+
+on:
+  push:
+    branches: [feat/universal-game-translator-ui]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: macos-14
+    steps:
+      - uses: actions/checkout@v4
+
+      # No signing is needed for a simulator build, so this works without the
+      # owner's Apple team. Open ios/petrosub.xcodeproj in Xcode to sign a
+      # build for a real iPhone or iPad.
+      - name: Build for the iOS Simulator
+        working-directory: ios
+        run: |
+          xcodebuild \
+            -project petrosub.xcodeproj \
+            -target petrosub \
+            -sdk iphonesimulator \
+            -configuration Debug \
+            -derivedDataPath "$RUNNER_TEMP/dd" \
+            CODE_SIGNING_ALLOWED=NO \
+            build
+
+      - name: Package the app
+        run: |
+          cd "$RUNNER_TEMP/dd/Build/Products/Debug-iphonesimulator"
+          zip -r "$RUNNER_TEMP/petrosub-ios-simulator.zip" petrosub.app
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: petrosub-ios-simulator
+          path: ${{ runner.temp }}/petrosub-ios-simulator.zip
+          if-no-files-found: error

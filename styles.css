@@ -547,3 +547,12 @@ select:focus-visible {
     transition: none !important;
   }
 }
+
+
+/* iPhone notch and home indicator: the page stays inside the safe area. */
+@supports (padding: env(safe-area-inset-top)) {
+  .stage {
+    padding-top: calc(env(safe-area-inset-top) + 12px);
+    padding-bottom: calc(env(safe-area-inset-bottom) + 12px);
+  }
+}
